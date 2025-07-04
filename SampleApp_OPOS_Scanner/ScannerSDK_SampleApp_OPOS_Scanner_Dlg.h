@@ -157,25 +157,50 @@ const LONG SCAN_SDT_OTHER       = 501;  // Start of Scanner-Specific bar
 const LONG SCAN_SDT_UNKNOWN     =   0;  // Cannot determine the barcode
                                         //   symbology.
 
-#define GET_SCANNERS            1
-#define RSM_ATTR_GETALL         5000
-#define RSM_ATTR_GET            5001
-#define RSM_ATTR_GETNEXT        5002
-#define RSM_ATTR_SET            5004
-#define RSM_ATTR_STORE          5005
-#define NCRDIO_SCAN_NOT_ON_FILE 508
-#define NCRDIO_SCAN_RESET       502
-#define NCRDIO_SCAN_STATUS      503
-#define NCRDIO_SCAN_DIRECT      507
+#define DIO_GET_SCANNERS            1
+#define DIO_RSM_ATTR_GETALL         5000
+#define DIO_RSM_ATTR_GET            5001
+#define DIO_RSM_ATTR_GETNEXT        5002
+#define DIO_RSM_ATTR_SET            5004
+#define DIO_RSM_ATTR_STORE          5005
+#define NCR_DIO_SCANNER_NOT_ON_FILE 508
+#define NCR_DIO_SCANNER_RESET       502
+#define NCR_DIO_SCANNER_STATUS      503
+#define NCR_DIO_SCANNER_DIRECT      507
+#define NCR_DIO_SCANNER_TONE        501
+#define DIO_SCANNER_NOT_ON_FILE 4
+#define DIO_SCANNER_NOF     12
 
 //RTA Event Configuration OpCodes 
-#define RTA_GET_SUPPORTED       5500
-#define RTA_REGISTER            5501
-#define RTA_UNREGISTER          5502
-#define RTA_GET_EVENT_STATUS    5503
-#define RTA_SET_EVENT_STATUS    5504
-#define RTA_SUSPEND             5505
-#define RTA_GETSTATE            5506
+#define DIO_RTA_GET_SUPPORTED       5500
+#define DIO_RTA_REGISTER            5501
+#define DIO_RTA_UNREGISTER          5502
+#define DIO_RTA_GET_EVENT_STATUS    5503
+#define DIO_RTA_SET_EVENT_STATUS    5504
+#define DIO_RTA_SUSPEND             5505
+#define DIO_RTA_GETSTATE            5506
+
+//Firmware Update
+#define DIO_SCANNER_UPDATE_FW_DAT            5016
+#define DIO_SCANNER_UPDATE_FW_PLUGIN            5017
+
+// Load .SCNCFG file to the scanner
+#define DIO_SCANNER_LOAD_CONFIG			5020	
+
+//----- Firmware download events ----//	 // SDKCC Ref #8.00
+#define RMD_SCANNER_UF_SESS_START		11 // Triggered when flash download session starts 
+#define RMD_SCANNER_UF_DL_START			12 // Triggered when component download starts 
+#define RMD_SCANNER_UF_DL_PROGRESS		13 // Triggered when block(s) of flash completed 
+#define RMD_SCANNER_UF_DL_END			14 // Triggered when component download ends 
+#define RMD_SCANNER_UF_SESS_END			15 // Triggered when flash download session ends 
+#define RMD_SCANNER_UF_STATUS			16 // Triggered when update error or status
+//------FW---------------------------//
+
+//------Configuration Load-----------//
+#define RMD_SCANNER_UC_SESS_START		17 // Triggered when configuration load session starts 
+#define RMD_SCANNER_UC_PROGRESS			18 // Triggered when configuration load in progress
+#define RMD_SCANNER_UC_SESS_END			19 // Triggered when configuration load is completed 
+//------CL---------------------------//
 
 typedef struct _DIO_OPCODES
 {
@@ -185,23 +210,29 @@ typedef struct _DIO_OPCODES
 }DIO_OPCODES,*PDIO_OPCODES;
 
 static  std::vector< DIO_OPCODES> DIOOpCodes = {
-	{L"GET_SCANNERS" , GET_SCANNERS ,L""},
-	{L"RSM_ATTR_GETALL" , RSM_ATTR_GETALL ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"RSM_ATTR_GET" , RSM_ATTR_GET ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>1</attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RSM_ATTR_GETNEXT" , RSM_ATTR_GETNEXT , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>1</attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RSM_ATTR_SET" , RSM_ATTR_SET , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RSM_ATTR_STORE" , RSM_ATTR_STORE , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>1</id>\r\n     <datatype>F</datatype>\r\n     <value>True</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"NCRDIO_SCAN_NOT_ON_FILE" , NCRDIO_SCAN_NOT_ON_FILE , L""},
-	{L"NCRDIO_SCAN_RESET" , NCRDIO_SCAN_RESET , L""},
-	{L"NCRDIO_SCAN_STATUS" , NCRDIO_SCAN_STATUS , L""},
-	{L"NCRDIO_SCAN_DIRECT", NCRDIO_SCAN_DIRECT ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <opcode>5004</opcode>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_GET_SUPPORTED", RTA_GET_SUPPORTED , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"RTA_REGISTER", RTA_REGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <rtaevent_list>\r\n    <rtaevent>\r\n     <id>38004</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n    <rtaevent>\r\n     <id>25015</id>\r\n     <stat>13</stat>\r\n     <onlimit>Not applicable</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n   </rtaevent_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_UNREGISTER", RTA_UNREGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_GET_EVENT_STATUS", RTA_GET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"RTA_SET_EVENT_STATUS", RTA_SET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n    <reported>1</reported>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n    <reported>0</reported>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_SUSPEND", RTA_SUSPEND ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-bool>false</arg-bool>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_GETSTATE", RTA_GETSTATE ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"}
+	{L"DIO_GET_SCANNERS" , DIO_GET_SCANNERS ,L""},
+	{L"DIO_RSM_ATTR_GETALL" , DIO_RSM_ATTR_GETALL ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
+	{L"DIO_RSM_ATTR_GET" , DIO_RSM_ATTR_GET ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>1</attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RSM_ATTR_GETNEXT" , DIO_RSM_ATTR_GETNEXT , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>1</attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RSM_ATTR_SET" , DIO_RSM_ATTR_SET , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RSM_ATTR_STORE" , DIO_RSM_ATTR_STORE , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>1</id>\r\n     <datatype>F</datatype>\r\n     <value>True</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_SCANNER_NOT_ON_FILE" , DIO_SCANNER_NOT_ON_FILE , L""},
+	{L"DIO_SCANNER_NOF" , DIO_SCANNER_NOF , L""},
+	{L"NCR_DIO_SCANNER_NOT_ON_FILE" , NCR_DIO_SCANNER_NOT_ON_FILE , L""},
+	{L"NCR_DIO_SCANNER_RESET" , NCR_DIO_SCANNER_RESET , L""},
+	{L"NCR_DIO_SCANNER_STATUS" , NCR_DIO_SCANNER_STATUS , L""},
+	{L"NCR_DIO_SCANNER_DIRECT", NCR_DIO_SCANNER_DIRECT ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <opcode>5004</opcode>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"NCR_DIO_SCANNER_TONE" , NCR_DIO_SCANNER_TONE ,L"1001" },
+	{L"DIO_RTA_GET_SUPPORTED", DIO_RTA_GET_SUPPORTED , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
+	{L"DIO_RTA_REGISTER", DIO_RTA_REGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <rtaevent_list>\r\n    <rtaevent>\r\n     <id>38004</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n     <rtaevent>\r\n     <id>38001</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n   </rtaevent_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_UNREGISTER", DIO_RTA_UNREGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_GET_EVENT_STATUS", DIO_RTA_GET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
+	{L"DIO_RTA_SET_EVENT_STATUS", DIO_RTA_SET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n    <reported>1</reported>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n    <reported>0</reported>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_SUSPEND", DIO_RTA_SUSPEND ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-bool>false</arg-bool>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_GETSTATE", DIO_RTA_GETSTATE ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
+	{L"DIO_SCANNER_UPDATE_FW_DAT", DIO_SCANNER_UPDATE_FW_DAT ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>C:\NBRPUCAF.DAT</arg-string>\r\n   <arg-int>2</arg-int>\r\n  </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_SCANNER_UPDATE_FW_PLUGIN", DIO_SCANNER_UPDATE_FW_PLUGIN ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>C:\NBRPUCAF.SCNPLG</arg-string>\r\n   <arg-int>2</arg-int>\r\n  </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_SCANNER_LOAD_CONFIG", DIO_SCANNER_LOAD_CONFIG ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>Path to .scncfg file</arg-string>\r\n  </cmdArgs>\r\n </inArgs>"}
 };
 
 /////////////////////////////////////////////////////////////////////////////
@@ -230,10 +261,11 @@ public:
 	CString	m_strReturnValue;
 	CString	m_strResultCode;
 	CString	m_strScanDataLabel;
+	CString m_strScanData;
 	long	m_nUIEventCount;
 	COPOSScanner	m_ctrlScanner;
 	long	m_nGoodScanCount;
-	CString m_statisticsFilter; //SSDK-19840 - Implementing retrieve statistics filter
+	CString m_statisticsFilter; 
 	//}}AFX_DATA
 
 	// ClassWizard generated virtual function overrides
@@ -266,7 +298,7 @@ protected:
 	afx_msg void OnReleaseButton();
 //	afx_msg void OnCloseButton();
 	afx_msg void OnCheckHealthButton();
-	afx_msg void OnLearInputButton();
+	afx_msg void OnClearInputButton();
 	afx_msg void OnClearButton();
 	afx_msg void OnEventEnableButton();
 	afx_msg void OnButton4();
@@ -276,7 +308,7 @@ protected:
 	afx_msg void OnUpdateStatisButton();
 	afx_msg void OnResetStatButton();
 	afx_msg void OnInputButton();
-	afx_msg void OnCancelOverride(); //DNS-169
+	afx_msg void OnCancelOverride(); 
 	DECLARE_EVENTSINK_MAP()
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
@@ -284,7 +316,11 @@ private:
 	long m_nEventCount;
 	CString GetScanDataType(long p_nLabelType);
 	long m_nReturnValue;
-	int m_iScanCount;
+	long m_nResultCode;
+	CString Action;
+	CString value;
+	BOOL IsOpen;
+    int m_iScanCount;
 public:
 	afx_msg void OnBnClickedCloseButton();
 	// DataEvent auto enablec check box
@@ -297,7 +333,7 @@ private:
 	PDIO_OPCODES m_pdioSelectedItem;
 	void PrintLog(CString logMessage);
 	CString CurrentTime();
-	CString scannerProfile; //DNS-174
+	CString scannerProfile; 
 public:
 	afx_msg void OnCbnSelchangeComboDioOpcodes();
 	// Default Scanner ID XML for DIO commands
@@ -312,15 +348,11 @@ public:
 	afx_msg void OnBnClickedButtonCheckhealth();
 	afx_msg void OnBnClickedButtonChIntercative();
 	void StatusUpdateEventScanner1(long Data);
-	afx_msg void OnEnChangeUpdateEdit();
-	afx_msg void OnEnChangeStatisticsFilter(); //SSDK-19840 - Implementing retrieve statistics filter
+	afx_msg void OnEnChangeStatisticsFilter(); 
 	void DirectIOEventScanner1(long EventNumber, long* pData, BSTR* pString);
 	afx_msg void OnBnClickedClearLog();
+	afx_msg void OnBnClickedButtonCopy();
 };
 
 
-//janaka-original
-//CScanner	m_ctrlScanner;
-//	CString	m_strProperty;
-//	COPOSScanner	m_ctOPOSScanner;
-	//end -ajana
+
