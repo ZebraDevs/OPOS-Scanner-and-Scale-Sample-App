@@ -1,9 +1,8 @@
 # OPOS DRIVER FOR SCANNER AND SCALE FOR WINDOWS
 
 ## Build Environment 
-1. Microsoft Visual Studio 2019 Updated.
-2. The OPOS driver for the scanner and scale needs to be installed
-3. Zebra CoreScanner Driver for Windows needs to be installed
+1. Microsoft Visual Studio 2019.
+2. Install Zebra Barcode Scanner SDK for Windows.(OPOS driver for the scanner, scale and CoreScanner Driver for Windows will be installed from this package)
 
 ## Build Instructions
 
