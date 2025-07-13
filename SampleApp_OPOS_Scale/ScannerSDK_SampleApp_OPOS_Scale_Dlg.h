@@ -17,24 +17,24 @@
 #include "TooltipCtrlExt.h"
 #include <vector>
 
-#define GET_SCANNERS            1
-#define RSM_ATTR_GETALL         5000
-#define RSM_ATTR_GET            5001
-#define RSM_ATTR_GETNEXT        5002
-#define RSM_ATTR_SET            5004
-#define RSM_ATTR_STORE          5005
-#define NCRDIO_SCAL_LIVE_WEIGHT 604
-#define NCRDIO_SCALE_STATUS     601
-#define NCRDIO_SCAL_DIRECT      605
+#define DIO_GET_SCANNERS            1
+#define DIO_RSM_ATTR_GETALL         5000
+#define DIO_RSM_ATTR_GET            5001
+#define DIO_RSM_ATTR_GETNEXT        5002
+#define DIO_RSM_ATTR_SET            5004
+#define DIO_RSM_ATTR_STORE          5005
+#define NCR_DIO_SCALE_LIVE_WEIGHT 604
+#define NCR_DIO_SCALE_STATUS     601
+#define NCR_DIO_SCALE_DIRECT      605
 
 //RTA Event Configuration OpCodes 
-#define RTA_GET_SUPPORTED       5500
-#define RTA_REGISTER            5501
-#define RTA_UNREGISTER          5502
-#define RTA_GET_EVENT_STATUS    5503
-#define RTA_SET_EVENT_STATUS    5504
-#define RTA_SUSPEND             5505
-#define RTA_GETSTATE            5506
+#define DIO_RTA_GET_SUPPORTED       5500
+#define DIO_RTA_REGISTER            5501
+#define DIO_RTA_UNREGISTER          5502
+#define DIO_RTA_GET_EVENT_STATUS    5503
+#define DIO_RTA_SET_EVENT_STATUS    5504
+#define DIO_RTA_SUSPEND             5505
+#define DIO_RTA_GETSTATE            5506
 
 typedef struct _DIO_OPCODES
 {
@@ -44,26 +44,27 @@ typedef struct _DIO_OPCODES
 }DIO_OPCODES,*PDIO_OPCODES;
 
 static std::vector<DIO_OPCODES> DIOOpCodes = {
-	{L"GET_SCANNERS" , GET_SCANNERS ,L""},
-	{L"RSM_ATTR_GETALL" , RSM_ATTR_GETALL ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"RSM_ATTR_GET" , RSM_ATTR_GET ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>1</attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RSM_ATTR_GETNEXT" , RSM_ATTR_GETNEXT , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>1</attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RSM_ATTR_SET" , RSM_ATTR_SET , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RSM_ATTR_STORE" , RSM_ATTR_STORE , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>1</id>\r\n     <datatype>F</datatype>\r\n     <value>True</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"NCRDIO_SCAL_LIVE_WEIGHT", NCRDIO_SCAL_LIVE_WEIGHT , L""},
-	{L"NCRDIO_SCALE_STATUS", NCRDIO_SCALE_STATUS , L""},
-	{L"NCRDIO_SCAL_DIRECT", NCRDIO_SCAL_DIRECT , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <opcode>5004</opcode>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_GET_SUPPORTED", RTA_GET_SUPPORTED , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"RTA_REGISTER", RTA_REGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <rtaevent_list>\r\n    <rtaevent>\r\n     <id>38004</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n    <rtaevent>\r\n     <id>25015</id>\r\n     <stat>13</stat>\r\n     <onlimit>Not applicable</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n   </rtaevent_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_UNREGISTER", RTA_UNREGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_GET_EVENT_STATUS", RTA_GET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"RTA_SET_EVENT_STATUS", RTA_SET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n    <reported>1</reported>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n    <reported>0</reported>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_SUSPEND", RTA_SUSPEND ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-bool>false</arg-bool>\r\n </cmdArgs>\r\n</inArgs>"},
-	{L"RTA_GETSTATE", RTA_GETSTATE ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"}
+	{L"DIO_GET_SCANNERS" , DIO_GET_SCANNERS ,L""},
+	{L"DIO_RSM_ATTR_GETALL" , DIO_RSM_ATTR_GETALL ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
+	{L"DIO_RSM_ATTR_GET" , DIO_RSM_ATTR_GET ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>1</attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RSM_ATTR_GETNEXT" , DIO_RSM_ATTR_GETNEXT , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>1</attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RSM_ATTR_SET" , DIO_RSM_ATTR_SET , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RSM_ATTR_STORE" , DIO_RSM_ATTR_STORE , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>1</id>\r\n     <datatype>F</datatype>\r\n     <value>True</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"NCR_DIO_SCALE_LIVE_WEIGHT", NCR_DIO_SCALE_LIVE_WEIGHT , L""},
+	{L"NCR_DIO_SCALE_STATUS", NCR_DIO_SCALE_STATUS , L""},
+	{L"NCR_DIO_SCALE_DIRECT", NCR_DIO_SCALE_DIRECT , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <opcode>5004</opcode>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_GET_SUPPORTED", DIO_RTA_GET_SUPPORTED , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
+	{L"DIO_RTA_REGISTER", DIO_RTA_REGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <rtaevent_list>\r\n    <rtaevent>\r\n     <id>38004</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n  <rtaevent>\r\n     <id>38001</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n   </rtaevent_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_UNREGISTER", DIO_RTA_UNREGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_GET_EVENT_STATUS", DIO_RTA_GET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
+	{L"DIO_RTA_SET_EVENT_STATUS", DIO_RTA_SET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n    <reported>1</reported>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n    <reported>0</reported>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_SUSPEND", DIO_RTA_SUSPEND ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-bool>false</arg-bool>\r\n </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_RTA_GETSTATE", DIO_RTA_GETSTATE ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"}
 };
 
 #define MAX_KEY_LENGTH 255
 #define MAX_VALUE_NAME 16383
+
 // CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg dialog
 class CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg : public CDialog
 {
@@ -86,7 +87,8 @@ protected:
 	virtual BOOL OnInitDialog();
 	afx_msg void OnPaint();
 	afx_msg HCURSOR OnQueryDragIcon();
-	afx_msg void OnCancelOverride(); //DNS-169
+	afx_msg void OnCancelOverride(); 
+	afx_msg void OnOKOverride(); 
 	DECLARE_MESSAGE_MAP()
 public:
 	// This is the variable for OPOS Scale
@@ -111,12 +113,16 @@ private:
 	CToolTipCtrlExt m_ctrl_tooltip_ext;
 	void PrintLog(CString logMessage);
 	CString CurrentTime();
-	CString scaleProfile; //DNS-174
+	CString scaleProfile; 
+	long m_nReturnValue;
+    long lRc;
 public:
 	afx_msg void OnBnClickedButtonDeviceDisable();
 	afx_msg void OnBnClickedButtonRelease();
 	afx_msg void OnBnClickedButtonClose();
 	CEdit m_editResultCode;
+	CString m_strResultCode;
+	CString m_strReturnValue;
 	afx_msg void OnBnClickedButtonZeroScale();
 	CEdit m_editPropValue;
 	afx_msg void OnBnClickedButtonUpdate();

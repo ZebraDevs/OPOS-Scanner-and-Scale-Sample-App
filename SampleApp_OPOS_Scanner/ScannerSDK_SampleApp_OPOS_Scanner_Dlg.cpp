@@ -13,6 +13,8 @@
 #include <chrono>
 #include <sstream>
 #include <iomanip>
+#include <algorithm>
+#include <regex>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -20,8 +22,7 @@
 static char THIS_FILE[] = __FILE__;
 #endif
 
-//Maximum value for a variable of type long
-#define MAX_LONG_VALUE L"2147483647"
+
 
 /////////////////////////////////////////////////////////////////////////////
 // CAboutDlg dialog used for App About
@@ -223,9 +224,10 @@ CScannerSDK_SampleApp_OPOS_Scanner_Dlg::CScannerSDK_SampleApp_OPOS_Scanner_Dlg(C
 	m_strReturnValue = _T("");
 	m_strResultCode = _T("");
 	m_strScanDataLabel = _T("");
+	m_strScanData = _T("");
 	m_nUIEventCount = 0;
 	m_nGoodScanCount = 0;
-	m_statisticsFilter = _T(""); //SSDK-19840 - Implementing retrieve statistics filter
+	m_statisticsFilter = _T(""); 
 	//}}AFX_DATA_INIT
 	// Note that LoadIcon does not require a subsequent DestroyIcon in Win32
 	m_hIcon = AfxGetApp()->LoadIcon(IDI_ICON_OPOS_MSA);//IDR_MAINFRAME);
@@ -244,9 +246,10 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Text(pDX, IDC_RETURN_EDIT, m_strReturnValue);
 	DDX_Text(pDX, IDC_RESULT_CODE_EDIT, m_strResultCode);
 	DDX_Text(pDX, IDC_SCANDATALABE_EDIT, m_strScanDataLabel);
+	DDX_Text(pDX, IDC_SCANDATA_EDIT, m_strScanData);
 	//DDX_Text(pDX, IDC_EVENT_COUNT_EDIT, m_nUIEventCount);
 	DDX_Control(pDX, IDC_SCANNER1, m_ctrlScanner);
-	DDX_Text(pDX, IDC_STATISTICS_FILTER, m_statisticsFilter); //SSDK-19840 - Implementing retrieve statistics filter
+	DDX_Text(pDX, IDC_STATISTICS_FILTER, m_statisticsFilter); 
 	//}}AFX_DATA_MAP
 	DDX_Control(pDX, IDC_CHECK_AutoEvtEnable, m_check_DataEventAutoenable);
 	DDX_Control(pDX, IDC_EDIT_Scan_Count, m_edit_ScanCount);
@@ -271,7 +274,7 @@ BEGIN_MESSAGE_MAP(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, CDialog)
 	ON_BN_CLICKED(IDC_CLAIM_BUTTON, OnClaimButton)
 	ON_BN_CLICKED(IDC_RELEASE_BUTTON, OnReleaseButton)
 	ON_BN_CLICKED(IDC_CHECK_HEALTH_BUTTON, OnCheckHealthButton)
-	ON_BN_CLICKED(IDC_LEAR_INPUT_BUTTON, OnLearInputButton)
+	ON_BN_CLICKED(IDC_CLEAR_INPUT_BUTTON, OnClearInputButton)
 	//ON_BN_CLICKED(IDC_CLEAR_BUTTON, OnClearButton)
 	ON_BN_CLICKED(IDC_EVENT_ENABLE_BUTTON, OnEventEnableButton)
 	ON_BN_CLICKED(IDC_CL_BUTTON, OnClButton)
@@ -288,9 +291,9 @@ BEGIN_MESSAGE_MAP(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, CDialog)
 	ON_BN_CLICKED(IDC_BUTTON_Clear, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonClear)
 	ON_BN_CLICKED(IDC_BUTTON_CheckHealth, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCheckhealth)
 	ON_BN_CLICKED(IDC_BUTTON_CH_Intercative, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonChIntercative)
-	ON_EN_CHANGE(IDC_UPDATE_EDIT, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnEnChangeUpdateEdit)
 	ON_BN_CLICKED(IDC_BUTTON5, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedClearLog)
 	ON_COMMAND(IDCANCEL, OnCancelOverride)
+	ON_BN_CLICKED(IDC_BUTTON_Copy, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCopy)
 END_MESSAGE_MAP()
 
 /////////////////////////////////////////////////////////////////////////////
@@ -356,6 +359,11 @@ BOOL CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnInitDialog()
 
 	UpdateData(FALSE);
 	SetupDirectIO();
+
+	SetDlgItemText(IDC_EDIT_CLAIM_TIMEOUT, _T("1000"));
+
+	m_editLogView.LimitText(-1);
+
 	return TRUE;  // return TRUE  unless you set the focus to a control
 }
 
@@ -423,6 +431,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDataEventScanner1(long lStatus)
 {
 	// The control fired an event. Get the new data
 	CString straa = _T("");
+	CString strScanDataType = _T("");
 	CString strScanData = _T("");
 	CString strScanDataLabel = _T("");
 	CString strType;
@@ -433,25 +442,28 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDataEventScanner1(long lStatus)
 	//get the sana data, and update the UI
 	strType = GetScanDataType(m_ctrlScanner.GetScanDataType());
 
-	strScanData = strType;
+	strScanDataType = strType;
 
 	strScanDataLabel = m_ctrlScanner.GetScanDataLabel();
+	strScanData = m_ctrlScanner.GetScanData();
 
-	CString scanDataTypeDigit; //DNS-169
+	CString scanDataTypeDigit; 
 	scanDataTypeDigit.Format(L"%d", m_ctrlScanner.GetScanDataType());
 
 	//get the scan data
-	m_editScanData.SetWindowText(scanDataTypeDigit + L" (" + strScanData + L")");
+	m_editScanData.SetWindowText(scanDataTypeDigit + L" (" + strScanDataType + L")");
 	m_strScanDataLabel = m_ctrlScanner.GetScanDataLabel();
+	m_strScanData = m_ctrlScanner.GetScanData();
 
 	LPWSTR t = m_strScanDataLabel.GetBuffer();
+	LPWSTR v = m_strScanData.GetBuffer();
 
 	if (BST_CHECKED == m_check_DataEventAutoenable.GetCheck())
 	{
 		m_ctrlScanner.SetDataEventEnabled(TRUE);
 	}
 	wchar_t chBuff[5];
-	_itow_s(++m_iScanCount, chBuff, sizeof(chBuff), 10);
+	_itow_s(++m_iScanCount, chBuff, _countof(chBuff), 10);
 	m_edit_ScanCount.SetWindowText(chBuff);
 	//update the UI with new scaned values
 	UpdateData(FALSE);
@@ -460,7 +472,6 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDataEventScanner1(long lStatus)
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnOpenSO()
 {
 	COpenSODialog dlg;
-
 
 	//dlg.m_strSOName = "ZEBRA_SCANNER";
 
@@ -478,7 +489,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnOpenSO()
 			}
 		}
 
-		scannerProfile = dlg.m_strSOName; //DNS-174
+		scannerProfile = dlg.m_strSOName; 
 
 		//call the open method with given values
 		m_nReturnValue = m_ctrlScanner.Open(dlg.m_strSOName);
@@ -499,9 +510,20 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnOpenSO()
 
 		//update with return values
 		UpdateState();
-
+		
 		m_check_DataEventAutoenable.SetCheck(BST_UNCHECKED);
 		UpdateDialogControls(this, FALSE);
+
+		//Update the log view
+		if (m_nResultCode == OPOS_SUCCESS) {
+			CString logmessage = "Device opened successfully";
+			PrintLog(logmessage);
+		}
+		else {
+			CString errormessage = "Failed to open the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+			PrintLog(errormessage);
+		}
+		
 	}
 }
 
@@ -517,6 +539,15 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton1()
 
 	UpdateState();
 
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Device enabled successfully";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to enable the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton2()
@@ -524,6 +555,16 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton2()
 	//diable the device
 	m_ctrlScanner.SetDeviceEnabled(FALSE);
 	UpdateState();
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Device disabled successfully";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to disable the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 short CScannerSDK_SampleApp_OPOS_Scanner_Dlg::LoadPropertyList()
@@ -626,8 +667,6 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnSetButton()
 	}
 	CString selectedText;
 	m_ctProp.GetLBText(index, selectedText);
-	CString existingText;
-	m_editLogView.GetWindowText(existingText);
 	DataBinder* pDB = (DataBinder*)m_ctProp.GetItemData(index);
 	if (pDB == NULL)
 	{
@@ -640,21 +679,22 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnSetButton()
 		WCHAR* p;
 		int x = wcstol(csPropVal, &p, 10);
 		if (*p != 0) {
-			m_editLogView.SetWindowText(existingText + L"\r\n" + CurrentTime() + L" : Scanner : " + scannerProfile + L" Incorrect Parameter Value :" + selectedText); //DNS-174
+			PrintLog(L" Incorrect Parameter Value :" + selectedText);
 			return; // Bad Intiger
 		}
 
 		switch (pDB->dt)
 		{
 		case pDB->dtBool:
-			if (x == 0) { //DNS-174
+			if (x == 0) { 
 				pDB->ExecSetterBool(FALSE);
 			}
 			else if (x == 1) {
 				pDB->ExecSetterBool(TRUE);
 			}
 			else {
-				m_editLogView.SetWindowText(existingText + L"\r\n" + CurrentTime() + L" : Scanner : " + scannerProfile + L" Incorrect Parameter Value :" + selectedText);
+				PrintLog(L" Incorrect Parameter Value :" + selectedText);
+				return;
 			}
 			break;
 		case pDB->dtCurrency:
@@ -669,10 +709,16 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnSetButton()
 			break;
 		}
 	}
-
 	UpdateState();
-	if (m_strResultCode == "OPOS_E_ILLEGAL       ") //DNS-174
-		m_editLogView.SetWindowText(existingText + L"\r\n" + CurrentTime() + L" : Scanner : " + scannerProfile + L" Exception in Set Properties :" + selectedText);
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Property changed   :  " + selectedText;
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to change the property. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton3()
@@ -687,7 +733,8 @@ short CScannerSDK_SampleApp_OPOS_Scanner_Dlg::UpdateState()
 	_itow_s(m_iScanCount, chBuff, 20, 10);
 	m_edit_ScanCount.SetWindowText(chBuff);
 	//get the result code
-	m_strResultCode = GetErrorString(m_ctrlScanner.GetResultCode());
+    m_nResultCode = m_ctrlScanner.GetResultCode();
+	m_strResultCode = GetErrorString(m_nResultCode);
 	UpdateData(FALSE);
 	return OPOS_SUCCESS;
 }
@@ -744,14 +791,49 @@ CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::GetErrorString(long lVal)
 	return sRet;
 }
 
+bool isValidNumber(const CString& str) {
+	return std::all_of(str.GetString(), str.GetString() + str.GetLength(), _istdigit);
+}
+
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClaimButton()
 {
-	//clall the claim method with appropriate value
-	m_nReturnValue = m_ctrlScanner.ClaimDevice(6000);
-	m_iScanCount = 0;
+	CString strTimeout;
+	CWnd* pEditCtrl = GetDlgItem(IDC_EDIT_CLAIM_TIMEOUT); // Get a pointer to the edit control
 
-	//update the screen with return values
-	UpdateState();
+	if (pEditCtrl)
+	{
+		pEditCtrl->GetWindowText(strTimeout); // Get the text from the edit control
+		if (!strTimeout.IsEmpty()) {
+
+			if (strTimeout == "-1" || isValidNumber(strTimeout))
+			{
+				long timeoutValue = _ttol(strTimeout);
+				// Call the ClaimDevice method with the timeout value
+				m_nReturnValue = m_ctrlScanner.ClaimDevice(timeoutValue);
+				m_iScanCount = 0;
+				// Update the screen with return values
+				UpdateState();
+
+				//Update the log view
+				if (m_nReturnValue == OPOS_SUCCESS) {
+					CString logmessage = "Device claimed successfully";
+					PrintLog(logmessage);
+				}
+				else {
+					CString errormessage = "Failed to claim the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+					PrintLog(errormessage);
+				}
+			}
+			else
+			{
+				AfxMessageBox(_T("Invalid Timeout"));
+			}
+		}
+		else
+		{
+			AfxMessageBox(_T("Invalid Timeout"));
+		}
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnReleaseButton()
@@ -762,26 +844,48 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnReleaseButton()
 
 	//update the UI with return values
 	UpdateState();
+
+	//Update the log view
+	if (m_nReturnValue == OPOS_SUCCESS) {
+		CString logmessage = "Device released successfully";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to release the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnLearInputButton()
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClearInputButton()
 {
-	//clall the clear input methos
+	//call the clear input method
 	m_nReturnValue = m_ctrlScanner.ClearInput();
 
 	//update the UI with return values
 	UpdateState();
 
-	//lcear the windows
+	//clear the windows
 	m_strReturnValue = _T("");
 	m_strResultCode = _T("");
 
 	m_editScanData.SetWindowText(_T(""));
 	m_strScanDataLabel = _T("");
+	m_strScanData = _T("");
 
 	UpdateData(FALSE);
 	UpdateState();
 
+	//Update the Log View
+	if (!(Action == "Close")) {
+		if (m_nResultCode == OPOS_SUCCESS) {
+			CString logmessage = "Input data cleared";
+			PrintLog(logmessage);
+		}
+		else {
+			CString errormessage = "Failed to clear the input. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+			PrintLog(errormessage);
+		}
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClearButton()
@@ -792,6 +896,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClearButton()
 
 	m_editScanData.SetWindowText(_T(""));
 	m_strScanDataLabel = _T("");
+	m_strScanData = _T("");
 	UpdateData(FALSE);
 }
 
@@ -802,11 +907,23 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnEventEnableButton()
 
 	//get the return values and update UI with new values
 	UpdateState();
-}
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Data events enabled";
+		PrintLog(logmessage);
+		}
+	else {
+		CString errormessage = "Failed to enable Data Events. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+		}
+	}
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClButton()
 {
-	//cla the close method
+	OnClearInputButton();
+
+	//call the close method
 	m_nReturnValue = m_ctrlScanner.Close();//CloseDevice();
 	m_iScanCount = 0;
 	if (m_nReturnValue == OPOS_SUCCESS)
@@ -816,7 +933,22 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClButton()
 	}
 	//get the return values and update the UI
 	UpdateState();
-	OnLearInputButton();
+
+	Action = "Close";
+
+	//Update the log view
+
+	if (m_nResultCode == OPOS_E_CLOSED) {
+	
+		CString logmessage = "Device closed successfully";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to close the device" + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
+
+	Action = " ";
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDecodeButton()
@@ -824,6 +956,16 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDecodeButton()
 	//Set decode data as one(1)
 	m_ctrlScanner.SetDecodeData(1);
 	UpdateState();
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Decode Data enabled";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to enable Decode Data. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::GetScanDataType(long p_nLabelType)
@@ -996,7 +1138,7 @@ CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::GetScanDataType(long p_nLabelTyp
 	}
 }
 
-//SSDK-19840 - Implementing retrieve statistics filter
+
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrievButton()
 {
 	((CEdit*)GetDlgItem(IDC_STATISTICS_FILTER))->GetWindowText(m_statisticsFilter);
@@ -1009,6 +1151,8 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrievButton()
 	else
 	{
 		AfxMessageBox(L"StatisticsReporting is not supported");
+		CString errormessage = "Statistics Reporting is not supported";
+		PrintLog(errormessage);
 		return;
 	}
 
@@ -1016,15 +1160,18 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrievButton()
 
 	if (lRetVal == OPOS_SUCCESS)
 	{
-
 		CString strTemp;
 		strTemp = test;
 		AfxMessageBox(strTemp);
+		CString logmessage = "Statistics retrieved successfully";
+		PrintLog(logmessage);
 	}
 	else
 	{
 		AfxMessageBox(L"Statistics cannot be retrieved.");
 		UpdateState();
+		CString errormessage = "Failed to retrieve statistics. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
 	}
 }
 
@@ -1065,11 +1212,33 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnResetStatButton()
 	m_nReturnValue = m_ctrlScanner.ResetStatistics(L"GoodScanCount");
 	m_iScanCount = 0;
 	UpdateState();
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Statistics reset successfully";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to reset statistics. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnInputButton()
 {
-	m_ctrlScanner.ClearInputProperties();
+	m_nReturnValue = m_ctrlScanner.ClearInputProperties();
+
+	UpdateState();
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Input properties cleared";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to clear input properties. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedCloseButton()
@@ -1083,11 +1252,16 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedCheckAutoevtenable()
 	{
 		m_ctrlScanner.SetDataEventEnabled(TRUE);
 		//GetDlgItem(IDC_EVENT_ENABLE_BUTTON)->EnableWindow(FALSE);
+		UpdateState();
+		CString logmessage = "Data Events Auto Enable is true";
+		PrintLog(logmessage);
 	}
 	else
 	{
-		m_ctrlScanner.SetDataEventEnabled(FALSE);
 		//GetDlgItem(IDC_EVENT_ENABLE_BUTTON)->EnableWindow();
+		UpdateState();
+		CString errormessage = "Data Events Auto Enable is false";
+		PrintLog(errormessage);
 	}
 }
 
@@ -1120,6 +1294,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonExecute()
 	BSTR inXML = csInXML.AllocSysString();
 	LONG a = -1;
 	retVal = m_ctrlScanner.DirectIO(m_pdioSelectedItem->m_opcode_value, &a, &inXML);
+	m_nReturnValue = retVal;
 	wchar_t wcstat[10];
 	_ltow_s(a, wcstat, 10);
 	m_editCSstatus.SetWindowText(wcstat);
@@ -1137,6 +1312,15 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonExecute()
 	SysFreeString(inXML);
 	UpdateState();
 
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "DirectIO successful";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "DirectIO not successful. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonClear()
@@ -1150,18 +1334,48 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnCheckHealthButton()
 {
 	m_nReturnValue = m_ctrlScanner.CheckHealth(OPOS_CH_INTERNAL);
 	UpdateState();
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Check Health Internal enabled";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to enable Check Health Internal. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCheckhealth()
 {
 	m_nReturnValue = m_ctrlScanner.CheckHealth(OPOS_CH_EXTERNAL);
 	UpdateState();
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Check Health External enabled";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to enable Check Health External. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonChIntercative()
 {
 	m_nReturnValue = m_ctrlScanner.CheckHealth(OPOS_CH_INTERACTIVE);
 	UpdateState();
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = "Check Health Interactive enabled";
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = "Failed to enable Check Health Interactive. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		PrintLog(errormessage);
+	}
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::StatusUpdateEventScanner1(long Data)
@@ -1185,32 +1399,99 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::StatusUpdateEventScanner1(long Data
 	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnEnChangeUpdateEdit()
-{
-	CEdit* pe1 = (CEdit*)GetDlgItem(IDC_UPDATE_EDIT);
-	CString str;
-
-	pe1->GetWindowText(str);
-
-	if (_wtoll(str) > _wtoll(MAX_LONG_VALUE)) {
-
-		AfxMessageBox(L"Exceeded the maximum input limit");
-		SetDlgItemTextW(IDC_UPDATE_EDIT, (LPCTSTR)MAX_LONG_VALUE);
-	}
-}
-
-
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::DirectIOEventScanner1(long EventNumber, long* pData, BSTR* pString)
 {
-	CString logMessage(*pString);
+	CString logMessage;
+	std::wstring wsScannerID;
+
+	if (EventNumber >= RMD_SCANNER_UF_SESS_START && EventNumber <= RMD_SCANNER_UC_SESS_END) {
+		
+		std::wstring ws(*pString, SysStringLen(*pString));
+		std::wregex re(L"<scannerID>(\\d+)<\\/scannerID>");
+		std::wsmatch match;
+
+		if (std::regex_search(ws, match, re)) {
+
+			wsScannerID = match[1].str();
+		}
+	}
+
+	switch (EventNumber)
+	{	
+		case RMD_SCANNER_UF_SESS_START:
+			logMessage="[ScannerID :: "+ CString(wsScannerID.c_str()) +"][EventType :: SCANNER_UF_SESS_START]";
+			break;
+		case RMD_SCANNER_UF_DL_START:
+			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UF_DL_START]";
+			break;
+		case RMD_SCANNER_UF_DL_PROGRESS:
+		{
+			std::wstring wsProgress;
+			std::wstring ws(*pString, SysStringLen(*pString));
+			std::wregex re(L"<progress>(\\d+)<\\/progress>");
+			std::wsmatch match;
+
+			if (std::regex_search(ws, match, re)) {
+
+				wsProgress = match[1].str();
+			}
+			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UF_DL_PROGRESS :: " + CString(wsProgress.c_str()) + "]";
+		}
+			
+			break;
+		case RMD_SCANNER_UF_DL_END:
+			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UF_DL_END]";
+			break;
+		case RMD_SCANNER_UF_SESS_END:
+			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UF_SESS_END]";
+			break;
+		case RMD_SCANNER_UF_STATUS:
+		{
+			std::wstring wsStatus;
+			std::wstring ws(*pString, SysStringLen(*pString));
+			std::wregex re(L"<status>(\\d+)<\\/status>");
+			std::wsmatch match;
+
+			if (std::regex_search(ws, match, re)) {
+
+				wsStatus = match[1].str();
+			}
+			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UF_STATUS][Status :: "+ CString(wsStatus.c_str()) +"]";
+		}
+			break;
+		case RMD_SCANNER_UC_SESS_START:
+			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UC_SESS_START]";
+			break;
+		case RMD_SCANNER_UC_PROGRESS:
+		{
+			std::wstring wsProgress;
+			std::wstring ws(*pString, SysStringLen(*pString));
+			std::wregex re(L"<progress>(\\d+)<\\/progress>");
+			std::wsmatch match;
+
+			if (std::regex_search(ws, match, re)) {
+
+				wsProgress = match[1].str();
+			}
+			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UC_PROGRESS :: " + CString(wsProgress.c_str()) + "]";
+		}
+			break;
+		case RMD_SCANNER_UC_SESS_END:
+			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UC_SESS_END]";
+			break;
+		
+		default:
+		logMessage = *pString;
+		break;
+	}
 	PrintLog(logMessage);
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::PrintLog(CString logMessage)
-{
-	logMessage = CurrentTime() + _T("\r\n") + logMessage + _T("\r\n");
-	m_editLogView.SendMessage(EM_SETSEL, -1, -1);
-	m_editLogView.SendMessage(EM_REPLACESEL, 0, (LPARAM)(LPCTSTR)logMessage);
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::PrintLog(CString logMessage) {
+	logMessage = CurrentTime() + _T(" :  Scanner : ") + scannerProfile + _T("   ") + logMessage + _T("\r\n");
+	int textLength = m_editLogView.GetWindowTextLength();
+	m_editLogView.SendMessage(EM_SETSEL, textLength, textLength);
+	m_editLogView.SendMessage(EM_REPLACESEL, FALSE, (LPARAM)(LPCTSTR)logMessage);
 }
 
 CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::CurrentTime()
@@ -1233,8 +1514,37 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedClearLog()
 	m_editLogView.SetWindowText(empty);
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnCancelOverride() //DNS -169
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnCancelOverride() 
 {
 	if ((GetKeyState(VK_ESCAPE) & 0x8000) == 0)
 		OnCancel();
+}
+
+
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCopy()     
+{
+	CString strText;
+	m_editOutXML.GetWindowText(strText); // Get the text from m_editOutXML
+
+	if (!strText.IsEmpty()) {
+		if (OpenClipboard()) {
+			EmptyClipboard();
+
+			HGLOBAL hGlob = GlobalAlloc(GMEM_MOVEABLE, (strText.GetLength() + 1) * sizeof(TCHAR));
+			if (hGlob != NULL) {
+				LPTSTR lpStr = (LPTSTR)GlobalLock(hGlob);
+				if (lpStr != NULL) {
+					// Copy the text to the global memory
+					_tcscpy_s(lpStr, strText.GetLength() + 1, strText);
+
+					GlobalUnlock(hGlob);
+
+					// Set the global memory to clipboard
+					SetClipboardData(CF_UNICODETEXT, hGlob);
+				}
+			}
+
+			CloseClipboard();
+		}
+	}
 }

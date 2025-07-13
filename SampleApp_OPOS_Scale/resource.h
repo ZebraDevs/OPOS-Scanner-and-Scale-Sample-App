@@ -63,6 +63,10 @@
 #define IDC_EDIT_LOGVIEW                1046
 #define IDC_BUTTON3                     1047
 #define IDC_BUTTON_CLEAR_LOG            1047
+#define IDC_EDIT_CLAIM_TIMEOUT          1048
+#define IDC_EDIT7                       1050
+#define IDC_STATIC_InXml                1051
+#define IDC_STATIC_OutXml               1052
 
 // Next default values for new objects
 // 
@@ -70,7 +74,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        132
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1048
+#define _APS_NEXT_CONTROL_VALUE         1053
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif
