@@ -1,0 +1,32 @@
+# Visual Studio
+.vs/
+
+# Build output
+bin/
+obj/
+Debug/
+Release/
+x64/
+*.obj
+*.pch
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.bsc
+*.tlb
+*.iobj
+*.ipdb
+
+# Executables
+*.exe
+*.dll
+
+# MSBuild
+*.user
+*.suo
+*.ncb
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb

@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-* ©2016 Symbol Technologies LLC. All rights reserved.
+* ï¿½2016 Symbol Technologies LLC. All rights reserved.
 *
 ********************************************************************************************/
 // ScannerSDK_SampleApp_OPOS_Scanner_Dlg.cpp : implementation file
@@ -266,11 +266,10 @@ BEGIN_MESSAGE_MAP(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, CDialog)
 	ON_WM_QUERYDRAGICON()
 	ON_BN_CLICKED(IDC_OPENSO, OnOpenSO)
 	ON_UPDATE_COMMAND_UI(IDC_EDIT1, OnUpdateEdit)
-	ON_BN_CLICKED(IDC_BUTTON1, OnButton1)
-	ON_BN_CLICKED(IDC_BUTTON2, OnButton2)
+	ON_BN_CLICKED(IDC_ENABLE_DEVICE_BUTTON, OnEnableDeviceButton)
+	ON_BN_CLICKED(IDC_DISABLE_DEVICE_BUTTON, OnDisableDeviceButton)
 	ON_CBN_SELCHANGE(IDC_PROPERTIES_COMBO, OnSelchangePropertiesCombo)
 	ON_BN_CLICKED(IDC_SET_BUTTON, OnSetButton)
-	ON_BN_CLICKED(IDC_BUTTON3, OnButton3)
 	ON_BN_CLICKED(IDC_CLAIM_BUTTON, OnClaimButton)
 	ON_BN_CLICKED(IDC_RELEASE_BUTTON, OnReleaseButton)
 	ON_BN_CLICKED(IDC_CHECK_HEALTH_BUTTON, OnCheckHealthButton)
@@ -279,10 +278,10 @@ BEGIN_MESSAGE_MAP(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, CDialog)
 	ON_BN_CLICKED(IDC_EVENT_ENABLE_BUTTON, OnEventEnableButton)
 	ON_BN_CLICKED(IDC_CL_BUTTON, OnClButton)
 	ON_BN_CLICKED(IDC_DECODE_BUTTON, OnDecodeButton)
-	ON_BN_CLICKED(IDC_RETRIEV_BUTTON, OnRetrievButton)
-	ON_BN_CLICKED(IDC_UPDATE_STATIS_BUTTON, OnUpdateStatisButton)
+	ON_BN_CLICKED(IDC_RETRIEVE_STATS_BUTTON, OnRetrieveStatsButton)
+	ON_BN_CLICKED(IDC_UPDATE_STATS_BUTTON, OnUpdateStatsButton)
 	ON_BN_CLICKED(IDC_RESET_STAT_BUTTON, OnResetStatButton)
-	ON_BN_CLICKED(IDC_INPUT_BUTTON, OnInputButton)
+	ON_BN_CLICKED(IDC_CLEAR_INPUT_PROPS_BUTTON, OnClearInputPropsButton)
 	//}}AFX_MSG_MAP
 	ON_BN_CLICKED(IDC_CLOSE_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedCloseButton)
 	ON_BN_CLICKED(IDC_CHECK_AutoEvtEnable, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedCheckAutoevtenable)
@@ -290,8 +289,8 @@ BEGIN_MESSAGE_MAP(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, CDialog)
 	ON_BN_CLICKED(IDC_BUTTON_Execute, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonExecute)
 	ON_BN_CLICKED(IDC_BUTTON_Clear, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonClear)
 	ON_BN_CLICKED(IDC_BUTTON_CheckHealth, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCheckhealth)
-	ON_BN_CLICKED(IDC_BUTTON_CH_Intercative, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonChIntercative)
-	ON_BN_CLICKED(IDC_BUTTON5, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedClearLog)
+	ON_BN_CLICKED(IDC_CH_INTERACTIVE_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedChInteractiveButton)
+	ON_BN_CLICKED(IDC_CLEAR_LOG_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedClearLog)
 	ON_COMMAND(IDCANCEL, OnCancelOverride)
 	ON_BN_CLICKED(IDC_BUTTON_Copy, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCopy)
 END_MESSAGE_MAP()
@@ -532,7 +531,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnUpdateEdit(CCmdUI* pCmdUI)
 	pCmdUI->Enable(m_bIsOpen);
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton1()
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnEnableDeviceButton()
 {
 	//enable the device
 	m_ctrlScanner.SetDeviceEnabled(TRUE);
@@ -550,7 +549,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton1()
 	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton2()
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDisableDeviceButton()
 {
 	//diable the device
 	m_ctrlScanner.SetDeviceEnabled(FALSE);
@@ -721,10 +720,6 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnSetButton()
 	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton3()
-{
-	// TODO: Add your control notification handler code here
-}
 
 short CScannerSDK_SampleApp_OPOS_Scanner_Dlg::UpdateState()
 {
@@ -1139,7 +1134,7 @@ CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::GetScanDataType(long p_nLabelTyp
 }
 
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrievButton()
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrieveStatsButton()
 {
 	((CEdit*)GetDlgItem(IDC_STATISTICS_FILTER))->GetWindowText(m_statisticsFilter);
 
@@ -1175,7 +1170,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrievButton()
 	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnUpdateStatisButton()
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnUpdateStatsButton()
 {
 	BOOL notErrorOccured = UpdateData(TRUE);
 	CString strTemp;
@@ -1224,7 +1219,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnResetStatButton()
 	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnInputButton()
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClearInputPropsButton()
 {
 	m_nReturnValue = m_ctrlScanner.ClearInputProperties();
 
@@ -1362,7 +1357,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCheckhealth()
 	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonChIntercative()
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedChInteractiveButton()
 {
 	m_nReturnValue = m_ctrlScanner.CheckHealth(OPOS_CH_INTERACTIVE);
 	UpdateState();
