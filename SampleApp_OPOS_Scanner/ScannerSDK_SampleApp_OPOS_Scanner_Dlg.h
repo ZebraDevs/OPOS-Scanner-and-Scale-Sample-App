@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-* ©2016 Symbol Technologies LLC. All rights reserved.
+* ï¿½2016 Symbol Technologies LLC. All rights reserved.
 *
 ********************************************************************************************/
 // ScannerSDK_SampleApp_OPOS_Scanner_Dlg.h : header file
@@ -288,11 +288,10 @@ protected:
 	afx_msg void OnDataEventScanner1(long lStatus);
 	afx_msg void OnOpenSO();
 	afx_msg void OnUpdateEdit(CCmdUI *pCmdUI);
-	afx_msg void OnButton1();
-	afx_msg void OnButton2();
+	afx_msg void OnEnableDeviceButton();
+	afx_msg void OnDisableDeviceButton();
 	afx_msg void OnSelchangePropertiesCombo();
 	afx_msg void OnSetButton();
-	afx_msg void OnButton3();
 	//afx_msg void OnDataEventScanner3(long Status);
 	afx_msg void OnClaimButton();
 	afx_msg void OnReleaseButton();
@@ -301,13 +300,12 @@ protected:
 	afx_msg void OnClearInputButton();
 	afx_msg void OnClearButton();
 	afx_msg void OnEventEnableButton();
-	afx_msg void OnButton4();
 	afx_msg void OnClButton();
 	afx_msg void OnDecodeButton();
-	afx_msg void OnRetrievButton();
-	afx_msg void OnUpdateStatisButton();
+	afx_msg void OnRetrieveStatsButton();
+	afx_msg void OnUpdateStatsButton();
 	afx_msg void OnResetStatButton();
-	afx_msg void OnInputButton();
+	afx_msg void OnClearInputPropsButton();
 	afx_msg void OnCancelOverride(); 
 	DECLARE_EVENTSINK_MAP()
 	//}}AFX_MSG
@@ -346,7 +344,7 @@ public:
 	afx_msg void OnBnClickedButtonClear();
 	CEdit m_editCSstatus;
 	afx_msg void OnBnClickedButtonCheckhealth();
-	afx_msg void OnBnClickedButtonChIntercative();
+	afx_msg void OnBnClickedChInteractiveButton();
 	void StatusUpdateEventScanner1(long Data);
 	afx_msg void OnEnChangeStatisticsFilter(); 
 	void DirectIOEventScanner1(long EventNumber, long* pData, BSTR* pString);
