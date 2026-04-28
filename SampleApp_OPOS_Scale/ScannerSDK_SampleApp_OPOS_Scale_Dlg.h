@@ -125,7 +125,7 @@ public:
 	CString m_strReturnValue;
 	afx_msg void OnBnClickedButtonZeroScale();
 	CEdit m_editPropValue;
-	afx_msg void OnBnClickedButtonUpdate();
+	afx_msg void OnBnClickedButtonSetProperty();
 	CEdit m_editKgPounds;
 	CEdit m_editReturnValue;
 	CEdit m_editStatus;
@@ -154,7 +154,7 @@ public:
 	CEdit m_editCSstatus;
 	void QueryKey(HKEY hKey);
 	CComboBox m_combo_SONames;
-	afx_msg void OnBnClickedButtonCheckhealth();
+	afx_msg void OnBnClickedButtonChinternal();
 	afx_msg void OnBnClickedButtonChexternal();
 	afx_msg void OnBnClickedButtonChinteractive();
 	CEdit m_error_Message;

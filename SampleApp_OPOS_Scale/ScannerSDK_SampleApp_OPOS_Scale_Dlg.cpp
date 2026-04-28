@@ -68,7 +68,7 @@ BEGIN_MESSAGE_MAP(CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg, CDialog)
 	ON_BN_CLICKED(IDC_BUTTON_RELEASE, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonRelease)
 	ON_BN_CLICKED(IDC_BUTTON_CLOSE, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClose)
 	ON_BN_CLICKED(IDC_BUTTON_ZERO_SCALE, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonZeroScale)
-	ON_BN_CLICKED(IDC_BUTTON_UPDATE, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonUpdate)
+	ON_BN_CLICKED(IDC_BUTTON_SET_PROPERTY, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonSetProperty)
 	ON_BN_CLICKED(IDC_BUTTON_CLEAR_INPUT, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClearInput)
 	ON_BN_CLICKED(IDC_CHECK_FREEZ_EVENTS, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckFreezEvents)
 	ON_BN_CLICKED(IDC_CHECK_DATAEVENT_ENABLE, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckDataeventEnable)
@@ -77,7 +77,7 @@ BEGIN_MESSAGE_MAP(CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg, CDialog)
 	ON_CBN_SELCHANGE(IDC_COMBO_DIO_OpCodes, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnCbnSelchangeCombDioOpcodes)
 	ON_BN_CLICKED(IDC_BUTTON_Clear, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClear)
 	ON_BN_CLICKED(IDC_CHECK_StatusNotify, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckStatusnotify)
-	ON_BN_CLICKED(IDC_BUTTON_CheckHealth, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckhealth)
+	ON_BN_CLICKED(IDC_BUTTON_CHInternal, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChinternal)
 	ON_BN_CLICKED(IDC_BUTTON_CHExternal, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChexternal)
 	ON_BN_CLICKED(IDC_BUTTON_CHInteractive, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChinteractive)
 	ON_BN_CLICKED(IDC_Retrieve_Stats, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedRetrieveStats)
@@ -107,7 +107,7 @@ BOOL CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnInitDialog()
 	#endif
 	SetWindowText(MY_CAPTION);
 	LoadProperties();
-	GetDlgItem(IDC_BUTTON_UPDATE)->EnableWindow(false);
+	GetDlgItem(IDC_BUTTON_SET_PROPERTY)->EnableWindow(false);
 	UpdateResultCode();
 	SetupDirectIO();
 
@@ -493,7 +493,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnCbnSelchangeComboScaleProp
 	}
 
 	m_editPropValue.SetReadOnly(pDB->bIsReadOnly);
-	GetDlgItem(IDC_BUTTON_UPDATE)->EnableWindow(!pDB->bIsReadOnly);
+	GetDlgItem(IDC_BUTTON_SET_PROPERTY)->EnableWindow(!pDB->bIsReadOnly);
 	m_editReturnValue.SetWindowText(L"");
 	if(OPOS_SUCCESS != UpdateResultCode())
 	{
@@ -600,7 +600,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonZeroScale()
 	}
 }
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonUpdate()
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonSetProperty()
 {
 	int index = m_cmbProperties.GetCurSel();
 	CString selectedText;
@@ -1037,7 +1037,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::QueryKey(HKEY hKey)
     } 
 }
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckhealth()
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChinternal()
 {
 	m_strReturnValue = GetErrorString(OposScale.CheckHealth(OPOS_CH_INTERNAL));
 	m_editReturnValue.SetWindowText(m_strReturnValue);
