@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-* ©2016 Symbol Technologies LLC. All rights reserved.
+* ï¿½2016 Symbol Technologies LLC. All rights reserved.
 *
 ********************************************************************************************/
 // Motorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg.h : header file
@@ -29,12 +29,15 @@
 
 //RTA Event Configuration OpCodes 
 #define DIO_RTA_GET_SUPPORTED       5500
-#define DIO_RTA_REGISTER            5501
 #define DIO_RTA_UNREGISTER          5502
 #define DIO_RTA_GET_EVENT_STATUS    5503
 #define DIO_RTA_SET_EVENT_STATUS    5504
 #define DIO_RTA_SUSPEND             5505
 #define DIO_RTA_GETSTATE            5506
+
+//---- PNP Events ----// 	
+#define SCALE_ATTACHED			0	// The system has detected a new device
+#define SCALE_DETACHED			1	// The device has been removed from the system.
 
 typedef struct _DIO_OPCODES
 {
@@ -54,7 +57,6 @@ static std::vector<DIO_OPCODES> DIOOpCodes = {
 	{L"NCR_DIO_SCALE_STATUS", NCR_DIO_SCALE_STATUS , L""},
 	{L"NCR_DIO_SCALE_DIRECT", NCR_DIO_SCALE_DIRECT , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <opcode>5004</opcode>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
 	{L"DIO_RTA_GET_SUPPORTED", DIO_RTA_GET_SUPPORTED , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"DIO_RTA_REGISTER", DIO_RTA_REGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <rtaevent_list>\r\n    <rtaevent>\r\n     <id>38004</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n  <rtaevent>\r\n     <id>38001</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n   </rtaevent_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
 	{L"DIO_RTA_UNREGISTER", DIO_RTA_UNREGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
 	{L"DIO_RTA_GET_EVENT_STATUS", DIO_RTA_GET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
 	{L"DIO_RTA_SET_EVENT_STATUS", DIO_RTA_SET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n    <reported>1</reported>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n    <reported>0</reported>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
@@ -98,16 +100,17 @@ public:
 	CListCtrl CtrlList;
 	afx_msg void OnBnClickedButtonDeviceEnable();
 	afx_msg void OnBnClickedButtonReadWeight();
-	void ClearErrorMessage();
 	afx_msg void OnCbnSelchangeComboScaleProperties();
 private:
 	// UPOS Scale Properties
 	CComboBox m_cmbProperties;
 	void LoadProperties();
+	void ClearGUI();
 	CEdit m_editLogicalDeviceName;
 	CEdit m_editWeghtData;
 	LONG UpdateResultCode();
 	CString GetErrorString( long lVal );
+	CString GetWeightUnitString();
 	PDIO_OPCODES m_pdioSelectedItem;
 	void SetupDirectIO(void);
 	CToolTipCtrlExt m_ctrl_tooltip_ext;
@@ -116,12 +119,14 @@ private:
 	CString scaleProfile; 
 	long m_nReturnValue;
     long lRc;
+	CEdit m_editHealthCheckText;
 public:
 	afx_msg void OnBnClickedButtonDeviceDisable();
 	afx_msg void OnBnClickedButtonRelease();
 	afx_msg void OnBnClickedButtonClose();
 	CEdit m_editResultCode;
 	CString m_strResultCode;
+	long m_ResultCodeExtended;
 	CString m_strReturnValue;
 	afx_msg void OnBnClickedButtonZeroScale();
 	CEdit m_editPropValue;
@@ -147,21 +152,24 @@ public:
 	CEdit m_editOutXML;
 	afx_msg void OnCbnSelchangeCombDioOpcodes();
 	void StatusUpdateEventScale1(long Data);
-	afx_msg void OnBnClickedButtonClear();
+	afx_msg void OnBnClickedButtonClearOutXml();
 	CEdit m_edit_LiveWeight;
 	afx_msg void OnBnClickedCheckStatusnotify();
 	CButton m_check_StatusNotify;
 	CEdit m_editCSstatus;
 	void QueryKey(HKEY hKey);
 	CComboBox m_combo_SONames;
-	afx_msg void OnBnClickedButtonCheckhealth();
-	afx_msg void OnBnClickedButtonChexternal();
-	afx_msg void OnBnClickedButtonChinteractive();
-	CEdit m_error_Message;
+	afx_msg void OnBnClickedButtonCheckHealthInternal();
+	afx_msg void OnBnClickedButtonCheckHealthExternal();
+	afx_msg void OnBnClickedButtonCheckHealthInteractive();
 	CEdit m_statisticsFilter;
 	afx_msg void OnBnClickedRetrieveStats();
 	afx_msg void OnBnClickedResetStats();
 	void DirectIOEventScale1(long EventNumber, long* pData, BSTR* pString);
 	CEdit m_editLogView;
 	afx_msg void OnBnClickedButtonClearLog();
+	afx_msg void OnBnClickedButtonCopyOutXml();
+	afx_msg void OnBnClickedButtonCheckHealthText();
+	CEdit m_copyButton;
+	afx_msg void OnEnChangeEditClaimTimeout();
 };

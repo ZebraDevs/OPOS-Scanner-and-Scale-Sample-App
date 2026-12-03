@@ -1,10 +1,11 @@
 /*******************************************************************************************
 *
-* ©2016 Symbol Technologies LLC. All rights reserved.
+* Â©2016 Symbol Technologies LLC. All rights reserved.
 *
 ********************************************************************************************/
 // ScannerSDK_SampleApp_OPOS_Scanner_Dlg.cpp : implementation file
-//
+// Provides UI controls and event handling for scanner operations including
+// device management, data events, DirectIO operations, and statistics.
 
 #include "stdafx.h"
 #include "ScannerSDK_SampleApp_OPOS_Scanner.h"
@@ -15,6 +16,7 @@
 #include <iomanip>
 #include <algorithm>
 #include <regex>
+#pragma comment(lib, "Version.lib")
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -22,12 +24,29 @@
 static char THIS_FILE[] = __FILE__;
 #endif
 
+//===============================================================================================
+// Non-Printable Character Representations
+// Used to display control characters in a human-readable format
 
+static const CString nonPrintableCharacters[32] = {
+	_T("<NULL>"), _T("<SOH>"), _T("<STX>"), _T("<ETX>"),
+	_T("<EOT>"), _T("<ENQ>"), _T("<ACK>"), _T("<BEL>"),
+	_T("<BS>"), _T("<HT>"), _T("<LF>"), _T("<VT>"),
+	_T("<FF>"), _T("<CR>"), _T("<SO>"), _T("<SI>"),
+	_T("<DLE>"), _T("<DC1>"), _T("<DC2>"), _T("<DC3>"),
+	_T("<DC4>"), _T("<NAK>"), _T("<SYN>"), _T("<ETB>"),
+	_T("<CAN>"), _T("<EM>"), _T("<SUB>"), _T("<ESC>"),
+	_T("<FS>"), _T("<GS>"), _T("<RS>"), _T("<US>")
+};
 
-/////////////////////////////////////////////////////////////////////////////
-// CAboutDlg dialog used for App About
+//===============================================================================================
+// OPOS Property Index Constants
+// These constants define indices for accessing OPOS scanner properties
 
+// Base property index offset
 const LONG PIDX_NUMBER = 0;
+
+// Core Device Properties
 const LONG PIDX_Claimed = 1 + PIDX_NUMBER;
 const LONG PIDX_DataEventEnabled = 2 + PIDX_NUMBER;
 const LONG PIDX_DeviceEnabled = 3 + PIDX_NUMBER;
@@ -38,12 +57,12 @@ const LONG PIDX_ResultCodeExtended = 7 + PIDX_NUMBER;
 const LONG PIDX_ServiceObjectVersion = 8 + PIDX_NUMBER;
 const LONG PIDX_State = 9 + PIDX_NUMBER;
 
-//      Added for Release 1.2:
+// Properties Added in Release 1.2
 const LONG PIDX_AutoDisable = 10 + PIDX_NUMBER;
 const LONG PIDX_BinaryConversion = 11 + PIDX_NUMBER;
 const LONG PIDX_DataCount = 12 + PIDX_NUMBER;
 
-//      Added for Release 1.3:
+// Properties Added in Release 1.3
 const LONG PIDX_PowerNotify = 13 + PIDX_NUMBER;
 const LONG PIDX_PowerState = 14 + PIDX_NUMBER;
 
@@ -71,9 +90,13 @@ const LONG PIDX_CapUpdateStatistics = 10 + PISY + 17;
 const LONG PIDX_CapCompareFirmwareVersion = 11 + PISY + 17;
 const LONG PIDX_CapUpdateFirmware = 12 + PISY + 17;
 
+//===============================================================================================
+// DataBinder Class - Provides type-safe binding between UI controls and OPOS scanner
+//					  properties using member function pointers for getters and setters.
 class DataBinder
 {
 public:
+	// Type Definitions for OPOS Property Accessor Function Pointers
 	typedef BOOL(COPOSScanner::* fpTypeOPOSGetterBool)(void);
 	typedef void (COPOSScanner::* fpTypeOPOSSetterBool)(BOOL);
 	typedef long (COPOSScanner::* fpTypeOPOSGetterLong)(void);
@@ -82,7 +105,16 @@ public:
 	typedef CY(COPOSScanner::* fpTypeOPOSGetterCurrency)(void);
 	typedef void (COPOSScanner::* fpTypeOPOSSetterCurrency)(CY);
 
+	// Supported Data Types for Property Binding
+	enum OPOSDataTypes
+	{
+		dtBool,
+		dtLong,
+		dtString,
+		dtCurrency,
+	};
 
+	// Member Variables
 	COPOSScanner* pCScale_;
 
 	fpTypeOPOSGetterBool fpGetterBool_;
@@ -93,51 +125,101 @@ public:
 	fpTypeOPOSGetterCurrency fpGetterCurrency_;
 	fpTypeOPOSSetterCurrency fpSetterCurrency_;
 
-	enum OPOSDataTypes
-	{
-		dtBool,
-		dtLong,
-		dtString,
-		dtCurrency,
-	};
 
 	OPOSDataTypes dt;
 	BOOL bIsReadOnly;
 
+	//-------------------------------------------------------------------------
+	// Constructors for Different Property Types
 
-	DataBinder(COPOSScanner* pScaleObj, fpTypeOPOSGetterBool fpGetterBool, fpTypeOPOSSetterBool fpSetterBool = NULL) : pCScale_(pScaleObj), fpGetterBool_(fpGetterBool), fpSetterBool_(fpSetterBool)
+	/**
+	 * @brief Constructor for BOOL type properties.
+	 * @param pScaleObj Pointer to the OPOS scanner control object.
+	 * @param fpGetterBool Function pointer for the getter method.
+	 * @param fpSetterBool Function pointer for the setter method (optional).
+	 */
+	DataBinder(COPOSScanner* pScaleObj,
+		fpTypeOPOSGetterBool fpGetterBool,
+		fpTypeOPOSSetterBool fpSetterBool = NULL)
+		: pCScale_(pScaleObj)
+		, fpGetterBool_(fpGetterBool)
+		, fpSetterBool_(fpSetterBool)
+		, fpGetterLong_(NULL)
+		, fpSetterlong_(NULL)
+		, fpGetterString_(NULL)
+		, fpGetterCurrency_(NULL)
+		, fpSetterCurrency_(NULL)
+		, dt(dtBool)
+		, bIsReadOnly(fpSetterBool == NULL)
 	{
-		bIsReadOnly = true;
-		dt = dtBool;
-		if (fpSetterBool)
-		{
-			bIsReadOnly = false;
-		}
-	}
-	DataBinder(COPOSScanner* pScaleObj, fpTypeOPOSGetterLong fpGetterLong, fpTypeOPOSSetterLong fpSetterLong = NULL) : pCScale_(pScaleObj), fpGetterLong_(fpGetterLong), fpSetterlong_(fpSetterLong)
-	{
-		bIsReadOnly = true;
-		dt = dtLong;
-		if (fpSetterLong)
-		{
-			bIsReadOnly = false;
-		}
 	}
 
-	DataBinder(COPOSScanner* pScaleObj, fpTypeOPOSGetterCurrency fpGetterCurrency, fpTypeOPOSSetterCurrency fpSetterCurrency = NULL) : pCScale_(pScaleObj), fpGetterCurrency_(fpGetterCurrency), fpSetterCurrency_(fpSetterCurrency)
+	/**
+	 * @brief Constructor for LONG type properties.
+	 * @param pScaleObj Pointer to the OPOS scanner control object.
+	 * @param fpGetterLong Function pointer for the getter method.
+	 * @param fpSetterLong Function pointer for the setter method (optional).
+	 */
+	DataBinder(COPOSScanner* pScaleObj,
+		fpTypeOPOSGetterLong fpGetterLong,
+		fpTypeOPOSSetterLong fpSetterLong = NULL)
+		: pCScale_(pScaleObj)
+		, fpGetterBool_(NULL)
+		, fpSetterBool_(NULL)
+		, fpGetterLong_(fpGetterLong)
+		, fpSetterlong_(fpSetterLong)
+		, fpGetterString_(NULL)
+		, fpGetterCurrency_(NULL)
+		, fpSetterCurrency_(NULL)
+		, dt(dtLong)
+		, bIsReadOnly(fpSetterLong == NULL)
 	{
-		bIsReadOnly = true;
-		dt = dtCurrency;
-		if (fpSetterCurrency)
-		{
-			bIsReadOnly = false;
-		}
 	}
-	DataBinder(COPOSScanner* pScaleObj, fpTypeOPOSGetterString fpGetterString) : pCScale_(pScaleObj), fpGetterString_(fpGetterString)
+
+	/**
+	 * @brief Constructor for Currency type properties.
+	 * @param pScaleObj Pointer to the OPOS scanner control object.
+	 * @param fpGetterCurrency Function pointer for the getter method.
+	 * @param fpSetterCurrency Function pointer for the setter method (optional).
+	 */
+	DataBinder(COPOSScanner* pScaleObj,
+		fpTypeOPOSGetterCurrency fpGetterCurrency,
+		fpTypeOPOSSetterCurrency fpSetterCurrency = NULL)
+		: pCScale_(pScaleObj)
+		, fpGetterBool_(NULL)
+		, fpSetterBool_(NULL)
+		, fpGetterLong_(NULL)
+		, fpSetterlong_(NULL)
+		, fpGetterString_(NULL)
+		, fpGetterCurrency_(fpGetterCurrency)
+		, fpSetterCurrency_(fpSetterCurrency)
+		, dt(dtCurrency)
+		, bIsReadOnly(fpSetterCurrency == NULL)
 	{
-		dt = dtString;
-		bIsReadOnly = true;
 	}
+
+	/**
+	 * @brief Constructor for String type properties (read-only).
+	 * @param pScaleObj Pointer to the OPOS scanner control object.
+	 * @param fpGetterString Function pointer for the getter method.
+	 */
+	DataBinder(COPOSScanner* pScaleObj,
+		fpTypeOPOSGetterString fpGetterString)
+		: pCScale_(pScaleObj)
+		, fpGetterBool_(NULL)
+		, fpSetterBool_(NULL)
+		, fpGetterLong_(NULL)
+		, fpSetterlong_(NULL)
+		, fpGetterString_(fpGetterString)
+		, fpGetterCurrency_(NULL)
+		, fpSetterCurrency_(NULL)
+		, dt(dtString)
+		, bIsReadOnly(TRUE)
+	{
+	}
+
+	//-------------------------------------------------------------------------
+	// Accessor Methods
 
 	BOOL ExecGetterBool()
 	{
@@ -170,51 +252,13 @@ public:
 
 };
 
-class CAboutDlg : public CDialog
-{
-public:
-	CAboutDlg();
+//=============================================================================
+// CScannerSDK_SampleApp_OPOS_Scanner_Dlg Dialog Implementation
 
-	// Dialog Data
-		//{{AFX_DATA(CAboutDlg)
-	enum { IDD = IDD_ABOUTBOX };
-	//}}AFX_DATA
-
-	// ClassWizard generated virtual function overrides
-	//{{AFX_VIRTUAL(CAboutDlg)
-protected:
-	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV support
-	//}}AFX_VIRTUAL
-
-// Implementation
-protected:
-	//{{AFX_MSG(CAboutDlg)
-	//}}AFX_MSG
-	DECLARE_MESSAGE_MAP()
-};
-
-CAboutDlg::CAboutDlg() : CDialog(CAboutDlg::IDD)
-{
-	//{{AFX_DATA_INIT(CAboutDlg)
-	//}}AFX_DATA_INIT
-}
-
-void CAboutDlg::DoDataExchange(CDataExchange* pDX)
-{
-	CDialog::DoDataExchange(pDX);
-	//{{AFX_DATA_MAP(CAboutDlg)
-	//}}AFX_DATA_MAP
-}
-
-BEGIN_MESSAGE_MAP(CAboutDlg, CDialog)
-	//{{AFX_MSG_MAP(CAboutDlg)
-		// No message handlers
-	//}}AFX_MSG_MAP
-END_MESSAGE_MAP()
-
-/////////////////////////////////////////////////////////////////////////////
-// CScannerSDK_SampleApp_OPOS_Scanner_Dlg dialog
-
+/**
+ * @brief Constructor for the OPOS Scanner Sample Application dialog.
+ * @param pParent Pointer to the parent window (default is NULL).
+ */
 CScannerSDK_SampleApp_OPOS_Scanner_Dlg::CScannerSDK_SampleApp_OPOS_Scanner_Dlg(CWnd* pParent /*=NULL*/)
 	: CDialog(CScannerSDK_SampleApp_OPOS_Scanner_Dlg::IDD, pParent)
 	, m_defaultScannerIDXML(NULL)
@@ -257,6 +301,8 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_EDIT_InXML, m_editInXml);
 	DDX_Control(pDX, IDC_EDIT_CSstatus, m_editCSstatus);
 	DDX_Control(pDX, IDC_EDIT_LOGVIEW, m_editLogView);
+	DDX_Control(pDX, IDC_EDIT_CHECK_HEALTH_TEXT, m_editHealthCheckText);
+	DDX_Control(pDX, IDC_BUTTON_COPY_OUTXML, m_copyButton);
 }
 
 BEGIN_MESSAGE_MAP(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, CDialog)
@@ -266,37 +312,129 @@ BEGIN_MESSAGE_MAP(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, CDialog)
 	ON_WM_QUERYDRAGICON()
 	ON_BN_CLICKED(IDC_OPENSO, OnOpenSO)
 	ON_UPDATE_COMMAND_UI(IDC_EDIT1, OnUpdateEdit)
-	ON_BN_CLICKED(IDC_BUTTON1, OnButton1)
-	ON_BN_CLICKED(IDC_BUTTON2, OnButton2)
+	ON_BN_CLICKED(IDC_DEVICE_ENABLE_BUTTON, OnDeviceEnableButton)
+	ON_BN_CLICKED(IDC_DEVICE_DISABLE_BUTTON, OnDeviceDisableButton)
 	ON_CBN_SELCHANGE(IDC_PROPERTIES_COMBO, OnSelchangePropertiesCombo)
 	ON_BN_CLICKED(IDC_SET_BUTTON, OnSetButton)
-	ON_BN_CLICKED(IDC_BUTTON3, OnButton3)
 	ON_BN_CLICKED(IDC_CLAIM_BUTTON, OnClaimButton)
 	ON_BN_CLICKED(IDC_RELEASE_BUTTON, OnReleaseButton)
 	ON_BN_CLICKED(IDC_CHECK_HEALTH_BUTTON, OnCheckHealthButton)
 	ON_BN_CLICKED(IDC_CLEAR_INPUT_BUTTON, OnClearInputButton)
-	//ON_BN_CLICKED(IDC_CLEAR_BUTTON, OnClearButton)
 	ON_BN_CLICKED(IDC_EVENT_ENABLE_BUTTON, OnEventEnableButton)
-	ON_BN_CLICKED(IDC_CL_BUTTON, OnClButton)
+	ON_BN_CLICKED(IDC_CLOSE_SO_BUTTON, OnClButton)
 	ON_BN_CLICKED(IDC_DECODE_BUTTON, OnDecodeButton)
-	ON_BN_CLICKED(IDC_RETRIEV_BUTTON, OnRetrievButton)
+	ON_BN_CLICKED(IDC_RETRIEVE_STATS_BUTTON, OnRetrievButton)
 	ON_BN_CLICKED(IDC_UPDATE_STATIS_BUTTON, OnUpdateStatisButton)
 	ON_BN_CLICKED(IDC_RESET_STAT_BUTTON, OnResetStatButton)
-	ON_BN_CLICKED(IDC_INPUT_BUTTON, OnInputButton)
+	ON_BN_CLICKED(IDC_CLEAR_INPUT_PROPS_BUTTON, OnInputButton)
 	//}}AFX_MSG_MAP
-	ON_BN_CLICKED(IDC_CLOSE_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedCloseButton)
 	ON_BN_CLICKED(IDC_CHECK_AutoEvtEnable, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedCheckAutoevtenable)
 	ON_CBN_SELCHANGE(IDC_COMBO_DIO_OpCodes, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnCbnSelchangeComboDioOpcodes)
-	ON_BN_CLICKED(IDC_BUTTON_Execute, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonExecute)
-	ON_BN_CLICKED(IDC_BUTTON_Clear, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonClear)
-	ON_BN_CLICKED(IDC_BUTTON_CheckHealth, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCheckhealth)
-	ON_BN_CLICKED(IDC_BUTTON_CH_Intercative, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonChIntercative)
-	ON_BN_CLICKED(IDC_BUTTON5, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedClearLog)
+	ON_BN_CLICKED(IDC_EXECUTE_DIO_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonExecute)
+	ON_BN_CLICKED(IDC_CLEAR_OUTXML_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonClear)
+	ON_BN_CLICKED(IDC_CHECK_HEALTH_EXTERNAL_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCheckhealth)
+	ON_BN_CLICKED(IDC_CHECK_HEALTH_INTERACTIVE_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonChIntercative)
+	ON_BN_CLICKED(IDC_CLEAR_LOG_BUTTON, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedClearLog)
 	ON_COMMAND(IDCANCEL, OnCancelOverride)
-	ON_BN_CLICKED(IDC_BUTTON_Copy, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCopy)
+	ON_BN_CLICKED(IDC_BUTTON_COPY_OUTXML, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCopy)
+	ON_BN_CLICKED(IDC_BUTTON_CHECK_HEALTH_TEXT, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCheckHealthText)
+	ON_EN_CHANGE(IDC_EDIT_CLAIM_TIMEOUT, &CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnEnChangeEditClaimTimeout)
 END_MESSAGE_MAP()
 
-/////////////////////////////////////////////////////////////////////////////
+/**
+ * @brief Retrieves the version string from a file's version information.
+ * @param filePath Full path to the file.
+ * @return Version string in format "major.minor.build.revision" or empty string on failure.
+ */
+CString GetFileVersionString(LPCTSTR filePath)
+{
+	CString versionStr = _T("");
+	DWORD verHandle = 0;
+	DWORD verSize = GetFileVersionInfoSize(filePath, &verHandle);
+	if (verSize > 0)
+	{
+		std::vector<BYTE> verData(verSize);
+		if (GetFileVersionInfo(filePath, verHandle, verSize, verData.data()))
+		{
+			VS_FIXEDFILEINFO* pFileInfo = nullptr;
+			UINT size = 0;
+			if (VerQueryValue(verData.data(), _T("\\"), (LPVOID*)&pFileInfo, &size) && pFileInfo)
+			{
+				WORD major = HIWORD(pFileInfo->dwFileVersionMS);
+				WORD minor = LOWORD(pFileInfo->dwFileVersionMS);
+				WORD build = HIWORD(pFileInfo->dwFileVersionLS);
+				WORD revision = LOWORD(pFileInfo->dwFileVersionLS);
+				versionStr.Format(_T("%d.%d.%d.%d"), major, minor, build, revision);
+			}
+		}
+	}
+	return versionStr;
+}
+
+/**
+ * @brief Retrieves the DLL path from the Windows registry using a ProgID.
+ * @param progID The programmatic identifier (ProgID) of the COM component.
+ * @return Full path to the DLL or empty string if not found.
+ */
+CString GetDLLPathFromRegistry(LPCOLESTR progID)
+{
+	CLSID clsid;
+	HRESULT hr = CLSIDFromProgID(progID, &clsid);
+
+	if (FAILED(hr))
+	{
+		return _T("");
+	}
+
+	LPOLESTR clsidStr = nullptr;
+	hr = StringFromCLSID(clsid, &clsidStr);
+
+	if (FAILED(hr) || !clsidStr)
+	{
+		return _T("");
+	}
+
+	// Build registry path to InProcServer32 key
+	CString regPath;
+	regPath.Format(L"CLSID\\%s\\InProcServer32", clsidStr);
+
+	CRegKey reg;
+	CString exePath;
+
+	if (reg.Open(HKEY_CLASSES_ROOT, regPath, KEY_READ) == ERROR_SUCCESS)
+	{
+		wchar_t buf[MAX_PATH];
+		ULONG len = MAX_PATH;
+		if (reg.QueryStringValue(NULL, buf, &len) == ERROR_SUCCESS)
+		{
+			exePath = buf; 
+		}
+		reg.Close();
+	}
+
+	// Free allocated CLSID string
+	if (clsidStr)
+	{
+		CoTaskMemFree(clsidStr);
+	}
+
+	// Remove surrounding quotes if present
+	int endquote = exePath.Find('\"', 1);
+	if (!exePath.IsEmpty() && exePath[0] == '\"' && endquote > 1)
+	{
+		exePath = exePath.Mid(1, endquote - 1);
+	}
+	
+	// check if file exists
+	if (!exePath.IsEmpty() && !PathFileExists(exePath))
+	{
+		exePath.Empty();
+	}
+
+	return exePath;
+}
+
+//=============================================================================
 // CScannerSDK_SampleApp_OPOS_Scanner_Dlg message handlers
 
 BOOL CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnInitDialog()
@@ -310,18 +448,41 @@ BOOL CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnInitDialog()
 #endif
 	SetWindowText(MY_CAPTION);
 
-	// IDM_ABOUTBOX must be in the system command range.
-	ASSERT((IDM_ABOUTBOX & 0xFFF0) == IDM_ABOUTBOX);
-	ASSERT(IDM_ABOUTBOX < 0xF000);
-
-	CMenu* pSysMenu = GetSystemMenu(FALSE);
-	CString strAboutMenu;
-	strAboutMenu.LoadString(IDS_ABOUTBOX);
-	if (!strAboutMenu.IsEmpty())
-	{
-		pSysMenu->AppendMenu(MF_SEPARATOR);
-		pSysMenu->AppendMenu(MF_STRING, IDM_ABOUTBOX, strAboutMenu);
+#pragma region App Info (IDC_STATIC_APP_INFO)
+	    
+	// Get the version of the registered DLL
+	CString dllPath = GetDLLPathFromRegistry(L"ZebraScannerSO.ScannerSO");
+	CString dllVersion = GetFileVersionString(dllPath);
+	CString dllVersionText;
+	if (!dllVersion.IsEmpty()) {
+		dllVersionText.Format(L"OPOS v%s", dllVersion);
 	}
+	// Get the version of the sample application
+	TCHAR appPath[MAX_PATH] = { 0 };
+	GetModuleFileName(NULL, appPath, MAX_PATH);
+	CString appVersion = GetFileVersionString(appPath);
+	CString appVersionText;
+	if (!appVersion.IsEmpty()) {
+		appVersionText.Format(L"Scanner Sample App v%s", appVersion);
+	}
+
+	CString appInfo;
+	if (!appVersionText.IsEmpty() && !dllVersionText.IsEmpty()) {
+		appInfo = appVersionText + L" | " + dllVersionText;
+	}
+	else if (!appVersionText.IsEmpty()) {
+		appInfo = appVersionText;
+	}
+	else if (!dllVersionText.IsEmpty()) {
+		appInfo = dllVersionText;
+	}
+	else {
+		appInfo = L"Version information not found";
+	}
+	SetDlgItemText(IDC_STATIC_APP_INFO, appInfo);
+
+#pragma endregion
+
 
 	// Set the icon for this dialog.  The framework does this automatically
 	//  when the application's main window is not a dialog
@@ -357,6 +518,9 @@ BOOL CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnInitDialog()
 	ctl3 = GetDlgItem(IDC_RESULT_CODE_EDIT);
 	if (ctl3) ctl3->EnableWindow(FALSE);
 
+	//disable  Copy button
+	m_copyButton.EnableWindow(false);
+
 	UpdateData(FALSE);
 	SetupDirectIO();
 
@@ -367,20 +531,62 @@ BOOL CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnInitDialog()
 	return TRUE;  // return TRUE  unless you set the focus to a control
 }
 
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::ClearGUI()
+{
+	// Clear text boxes
+	m_strProperty = _T("");
+	m_strReturnValue = _T("");
+	m_strResultCode = _T("");
+	m_strScanDataLabel = _T("");
+	m_strScanData = _T("");
+
+	// Clear edit controls
+	m_editScanData.SetWindowText(_T(""));
+	m_edit_ScanCount.SetWindowText(_T("0"));
+	m_editOutXML.SetWindowText(_T(""));
+	m_editInXml.SetWindowText(_T(""));
+	m_editCSstatus.SetWindowText(_T(""));
+	m_editHealthCheckText.SetWindowText(_T(""));
+	SetDlgItemText(IDC_EDIT_CLAIM_TIMEOUT, _T("1000"));
+
+	// Reset counters
+	m_nUIEventCount = 0;
+	m_nGoodScanCount = 0;
+	m_nEventCount = 0;
+	m_iScanCount = 0;
+
+	// Clear statistics filter
+	m_statisticsFilter = _T("");
+
+	// Reset checkbox
+	m_check_DataEventAutoenable.SetCheck(BST_UNCHECKED);
+	GetDlgItem(IDC_CHECK_AutoEvtEnable)->EnableWindow(FALSE);
+
+	// Reset combo box selection
+	m_ctProp.SetCurSel(-1);
+
+	// Reset DirectIO combo box to first item
+	CComboBox* cmbDIOCommands = (CComboBox*)GetDlgItem(IDC_COMBO_DIO_OpCodes);
+	if (cmbDIOCommands && cmbDIOCommands->GetCount() > 0)
+	{
+		cmbDIOCommands->SetCurSel(0);
+		m_pdioSelectedItem = (PDIO_OPCODES)cmbDIOCommands->GetItemDataPtr(0);
+		if (m_pdioSelectedItem)
+		{
+			m_editInXml.SetWindowText(m_pdioSelectedItem->m_inxml);
+		}
+	}
+
+	// Disable copy button
+	m_copyButton.EnableWindow(FALSE);
+
+	// Update all controls
+	UpdateData(FALSE);
+}
+
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnSysCommand(UINT nID, LPARAM lParam)
 {
-
-
-	if ((nID & 0xFFF0) == IDM_ABOUTBOX)
-	{
-		CAboutDlg dlgAbout;
-		dlgAbout.DoModal();
-
-	}
-	else
-	{
-		CDialog::OnSysCommand(nID, lParam);
-	}
+	CDialog::OnSysCommand(nID, lParam);
 }
 
 // If you add a minimize button to your dialog, you will need the code below
@@ -427,48 +633,80 @@ BEGIN_EVENTSINK_MAP(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, CDialog)
 	ON_EVENT(CScannerSDK_SampleApp_OPOS_Scanner_Dlg, IDC_SCANNER1, 2, CScannerSDK_SampleApp_OPOS_Scanner_Dlg::DirectIOEventScanner1, VTS_I4 VTS_PI4 VTS_PBSTR)
 END_EVENTSINK_MAP()
 
+/**
+ * @brief Handles the Data Event fired by the scanner control.
+ *        Updates the UI with scan data, label, and type information.
+ * @param lStatus Status code from the data event.
+ */
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDataEventScanner1(long lStatus)
 {
 	// The control fired an event. Get the new data
-	CString straa = _T("");
 	CString strScanDataType = _T("");
 	CString strScanData = _T("");
 	CString strScanDataLabel = _T("");
-	CString strType;
 
+	// Increment event counters
 	++m_nEventCount;
 	m_nUIEventCount = m_nEventCount;
 
-	//get the sana data, and update the UI
-	strType = GetScanDataType(m_ctrlScanner.GetScanDataType());
-
-	strScanDataType = strType;
-
+	// Retrieve scan data type and format for display
+	strScanDataType = GetScanDataType(m_ctrlScanner.GetScanDataType());
 	strScanDataLabel = m_ctrlScanner.GetScanDataLabel();
 	strScanData = m_ctrlScanner.GetScanData();
 
-	CString scanDataTypeDigit; 
+	CString scanDataTypeDigit;
 	scanDataTypeDigit.Format(L"%d", m_ctrlScanner.GetScanDataType());
 
-	//get the scan data
+	// Update scan data type display
 	m_editScanData.SetWindowText(scanDataTypeDigit + L" (" + strScanDataType + L")");
-	m_strScanDataLabel = m_ctrlScanner.GetScanDataLabel();
-	m_strScanData = m_ctrlScanner.GetScanData();
 
-	LPWSTR t = m_strScanDataLabel.GetBuffer();
-	LPWSTR v = m_strScanData.GetBuffer();
-
+	// Convert non-printable characters for display
+	m_strScanDataLabel = GetStringWithNonPrintable(m_ctrlScanner.GetScanDataLabel());
+	m_strScanData = GetStringWithNonPrintable(m_ctrlScanner.GetScanData());
+	
+	// Auto-enable data events if checkbox is checked
 	if (BST_CHECKED == m_check_DataEventAutoenable.GetCheck())
 	{
 		m_ctrlScanner.SetDataEventEnabled(TRUE);
 	}
-	wchar_t chBuff[5];
-	_itow_s(++m_iScanCount, chBuff, _countof(chBuff), 10);
-	m_edit_ScanCount.SetWindowText(chBuff);
-	//update the UI with new scaned values
+
+	// Update scan count display
+	CString scanCountStr;
+	scanCountStr.Format(L"%d", ++m_iScanCount);
+	m_edit_ScanCount.SetWindowText(scanCountStr);
+
+	// Refresh UI with new scanned values
 	UpdateData(FALSE);
 }
 
+/**
+ * @brief Converts a string to a displayable format by replacing non-printable
+ *        characters with their symbolic representations.
+ * @param str The input string that may contain non-printable characters.
+ * @return Formatted string with non-printable characters replaced.
+ */
+CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::GetStringWithNonPrintable(CString str) {
+	CString formattedString = _T("");
+
+	for (int i = 0; i < str.GetLength(); ++i)
+	{
+		wchar_t ch = str[i];
+		if (ch >= 0 && ch <= 31)
+		{
+			formattedString += nonPrintableCharacters[ch];
+		}
+		else
+		{
+			formattedString += ch;
+		}
+	}
+	return formattedString;
+}
+
+/**
+ * @brief Opens a connection to the scanner service object.
+ *        Displays a dialog for user to select the scanner profile.
+ */
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnOpenSO()
 {
 	COpenSODialog dlg;
@@ -478,6 +716,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnOpenSO()
 	//Gien a device name, corretly
 	if (dlg.DoModal() == IDOK)
 	{
+		// Close existing connection if open
 		if (m_bIsOpen)
 		{
 			if (m_ctrlScanner.Close() == 0)
@@ -491,16 +730,10 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnOpenSO()
 
 		scannerProfile = dlg.m_strSOName; 
 
-		//call the open method with given values
+		// Open connection to the selected scanner
 		m_nReturnValue = m_ctrlScanner.Open(dlg.m_strSOName);
 
-		//error has occured
-		if (m_nReturnValue)
-		{
-			CString strTemp;
-			strTemp.Format(L"open%d", m_nReturnValue);
-		}
-
+		// Reset scan count for new connection
 		m_iScanCount = 0;
 
 		if (m_nReturnValue == OPOS_SUCCESS)
@@ -508,22 +741,23 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnOpenSO()
 			GetDlgItem(IDC_CHECK_AutoEvtEnable)->EnableWindow(TRUE);
 		}
 
-		//update with return values
+		// Update UI with return values
 		UpdateState();
-		
 		m_check_DataEventAutoenable.SetCheck(BST_UNCHECKED);
 		UpdateDialogControls(this, FALSE);
 
-		//Update the log view
-		if (m_nResultCode == OPOS_SUCCESS) {
-			CString logmessage = "Device opened successfully";
-			PrintLog(logmessage);
+		// Log the operation result
+		if (m_nResultCode == OPOS_SUCCESS)
+		{
+			PrintLog(_T("Device opened successfully"));
 		}
-		else {
-			CString errormessage = "Failed to open the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		else
+		{
+			CString errormessage;
+			errormessage.Format(_T("Failed to open the device. Error: %d   Return Value: %s   Result Code: %s"),
+				m_nResultCode, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
 			PrintLog(errormessage);
 		}
-		
 	}
 }
 
@@ -532,37 +766,44 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnUpdateEdit(CCmdUI* pCmdUI)
 	pCmdUI->Enable(m_bIsOpen);
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton1()
+/**
+ * @brief Enables the scanner device.
+ */
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDeviceEnableButton()
 {
-	//enable the device
 	m_ctrlScanner.SetDeviceEnabled(TRUE);
-
 	UpdateState();
 
-	//Update the log view
-	if (m_nResultCode == OPOS_SUCCESS) {
-		CString logmessage = "Device enabled successfully";
-		PrintLog(logmessage);
+	if (m_nResultCode == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Device enabled successfully"));
 	}
-	else {
-		CString errormessage = "Failed to enable the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to enable the device. Error: %d   Result Code: %s"),
+			m_nResultCode, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton2()
+/**
+ * @brief Disables the scanner device.
+ */
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDeviceDisableButton()
 {
-	//diable the device
 	m_ctrlScanner.SetDeviceEnabled(FALSE);
 	UpdateState();
 
-	//Update the log view
-	if (m_nResultCode == OPOS_SUCCESS) {
-		CString logmessage = "Device disabled successfully";
-		PrintLog(logmessage);
+	if (m_nResultCode == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Device disabled successfully"));
 	}
-	else {
-		CString errormessage = "Failed to disable the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to disable the device. Error: %d   Result Code: %s"),
+			m_nResultCode, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 }
@@ -721,106 +962,122 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnSetButton()
 	}
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnButton3()
-{
-	// TODO: Add your control notification handler code here
-}
-
 short CScannerSDK_SampleApp_OPOS_Scanner_Dlg::UpdateState()
 {
 	m_strReturnValue = GetErrorString(m_nReturnValue);
-	wchar_t chBuff[20];
-	_itow_s(m_iScanCount, chBuff, 20, 10);
-	m_edit_ScanCount.SetWindowText(chBuff);
+
+	CString scanCountStr;
+	scanCountStr.Format(L"%d", m_iScanCount);
+	m_edit_ScanCount.SetWindowText(scanCountStr);
+
 	//get the result code
     m_nResultCode = m_ctrlScanner.GetResultCode();
+	m_ResultCodeExtended = m_ctrlScanner.GetResultCodeExtended();
 	m_strResultCode = GetErrorString(m_nResultCode);
 	UpdateData(FALSE);
 	return OPOS_SUCCESS;
 }
 
+/**
+ * @brief Converts an OPOS error/status code to its string representation.
+ * @param lVal The numeric error or status code.
+ * @return Human-readable string representation of the code.
+ */
 CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::GetErrorString(long lVal)
 {
 	CString sRet = _T("");
+
 	switch (lVal)
 	{
-	case OPOS_SUCCESS: sRet = "OPOS_SUCCESS"; break;
+		// Success
+	case OPOS_SUCCESS:          sRet = _T("OPOS_SUCCESS");            break;
 
-		//status
-	case OPOS_S_CLOSED: sRet = "OPOS_S_CLOSED"; break;
-	case OPOS_S_IDLE: sRet = "OPOS_S_IDLE";   break;
-	case OPOS_S_BUSY: sRet = "OPOS_S_BUSY";   break;
-	case OPOS_S_ERROR: sRet = "OPOS_S_ERROR";  break;
+		// Status Codes
+	case OPOS_S_CLOSED:         sRet = _T("OPOS_S_CLOSED");           break;
+	case OPOS_S_IDLE:           sRet = _T("OPOS_S_IDLE");             break;
+	case OPOS_S_BUSY:           sRet = _T("OPOS_S_BUSY");             break;
+	case OPOS_S_ERROR:          sRet = _T("OPOS_S_ERROR");            break;
 
-		//Error
-	case OPOS_E_CLOSED: sRet = "OPOS_E_CLOSED        "; break;
-	case OPOS_E_CLAIMED: sRet = "OPOS_E_CLAIMED       "; break;
-	case OPOS_E_NOTCLAIMED: sRet = "OPOS_E_NOTCLAIMED    "; break;
-	case OPOS_E_NOSERVICE: sRet = "OPOS_E_NOSERVICE     "; break;
-	case OPOS_E_DISABLED: sRet = "OPOS_E_DISABLED      "; break;
-	case OPOS_E_ILLEGAL: sRet = "OPOS_E_ILLEGAL       "; break;
-	case OPOS_E_NOHARDWARE: sRet = "OPOS_E_NOHARDWARE    "; break;
-	case OPOS_E_OFFLINE: sRet = "OPOS_E_OFFLINE       "; break;
-	case OPOS_E_NOEXIST: sRet = "OPOS_E_NOEXIST       "; break;
-	case OPOS_E_EXISTS: sRet = "OPOS_E_EXISTS        "; break;
-	case OPOS_E_FAILURE: sRet = "OPOS_E_FAILURE       "; break;
-	case OPOS_E_TIMEOUT: sRet = "OPOS_E_TIMEOUT       "; break;
-	case OPOS_E_BUSY: sRet = "OPOS_E_BUSY          "; break;
-	case OPOS_E_EXTENDED: sRet = "OPOS_E_EXTENDED      "; break;
+		// Error Codes
+	case OPOS_E_CLOSED:         sRet = _T("OPOS_E_CLOSED");           break;
+	case OPOS_E_CLAIMED:        sRet = _T("OPOS_E_CLAIMED");          break;
+	case OPOS_E_NOTCLAIMED:     sRet = _T("OPOS_E_NOTCLAIMED");       break;
+	case OPOS_E_NOSERVICE:      sRet = _T("OPOS_E_NOSERVICE");        break;
+	case OPOS_E_DISABLED:       sRet = _T("OPOS_E_DISABLED");         break;
+	case OPOS_E_ILLEGAL:        sRet = _T("OPOS_E_ILLEGAL");          break;
+	case OPOS_E_NOHARDWARE:     sRet = _T("OPOS_E_NOHARDWARE");       break;
+	case OPOS_E_OFFLINE:        sRet = _T("OPOS_E_OFFLINE");          break;
+	case OPOS_E_NOEXIST:        sRet = _T("OPOS_E_NOEXIST");          break;
+	case OPOS_E_EXISTS:         sRet = _T("OPOS_E_EXISTS");           break;
+	case OPOS_E_FAILURE:        sRet = _T("OPOS_E_FAILURE");          break;
+	case OPOS_E_TIMEOUT:        sRet = _T("OPOS_E_TIMEOUT");          break;
+	case OPOS_E_BUSY:           sRet = _T("OPOS_E_BUSY");             break;
+	case OPOS_E_EXTENDED:       sRet = _T("OPOS_E_EXTENDED");         break;
 
+		// Open Result Codes (Control Object)
+	case EOPEN_ALREADYOPEN:     sRet = _T("EOPEN_ALREADYOPEN");       break;
+	case EOPEN_REGBADNAME:      sRet = _T("EOPEN_REGBADNAME");        break;
+	case EOPEN_REGPROGID:       sRet = _T("EOPEN_REGPROGID");         break;
+	case EOPEN_CREATE:          sRet = _T("EOPEN_CREATE");            break;
+	case EOPEN_BADIF:           sRet = _T("EOPEN_BADIF");             break;
+	case EOPEN_FAILEDOPEN:      sRet = _T("EOPEN_FAILEDOPEN");        break;
+	case EOPEN_BADVERSION:      sRet = _T("EOPEN_BADVERSION");        break;
 
-		//OpenResult
-	case EOPEN_ALREADYOPEN: sRet = "EOPEN_ALREADYOPEN    "; break;
-	case EOPEN_REGBADNAME: sRet = "EOPEN_REGBADNAME     "; break;
-	case EOPEN_REGPROGID: sRet = "EOPEN_REGPROGID      "; break;
-	case EOPEN_CREATE: sRet = "EOPEN_CREATE         "; break;
-	case EOPEN_BADIF: sRet = "EOPEN_BADIF          "; break;
-	case EOPEN_FAILEDOPEN: sRet = "EOPEN_FAILEDOPEN     "; break;
-	case EOPEN_BADVERSION: sRet = "EOPEN_BADVERSION     "; break;
+		// Open Result Codes (Service Object)
+	case EOPENS_NOPORT:         sRet = _T("EOPENS_NOPORT");           break;
+	case EOPENS_NOTSUPPORTED:   sRet = _T("EOPENS_NOTSUPPORTED");     break;
+	case EOPENS_CONFIG:         sRet = _T("EOPENS_CONFIG");           break;
+	case EOPENS_SPECIFIC:       sRet = _T("EOPENS_SPECIFIC");         break;
 
-		//SO
-	case EOPENS_NOPORT: sRet = "EOPENS_NOPORT        "; break;
-	case EOPENS_NOTSUPPORTED: sRet = "EOPENS_NOTSUPPORTED  "; break;
-	case EOPENS_CONFIG: sRet = "EOPENS_CONFIG        "; break;
-	case EOPENS_SPECIFIC: sRet = "EOPENS_SPECIFIC      "; break;
-
-	default: sRet.Format(L"%ld", lVal); break;
-
+		// Unknown Code
+	default:
+		sRet.Format(_T("%ld"), lVal);
+		break;
 	}
 
 	return sRet;
 }
 
+/**
+ * @brief Validates if a string contains only numeric digits.
+ * @param str The string to validate.
+ * @return true if the string contains only digits, false otherwise.
+ */
 bool isValidNumber(const CString& str) {
 	return std::all_of(str.GetString(), str.GetString() + str.GetLength(), _istdigit);
 }
 
+/**
+ * @brief Claims exclusive access to the scanner device.
+ */
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClaimButton()
 {
 	CString strTimeout;
-	CWnd* pEditCtrl = GetDlgItem(IDC_EDIT_CLAIM_TIMEOUT); // Get a pointer to the edit control
+	CWnd* pEditCtrl = GetDlgItem(IDC_EDIT_CLAIM_TIMEOUT);
 
 	if (pEditCtrl)
 	{
-		pEditCtrl->GetWindowText(strTimeout); // Get the text from the edit control
-		if (!strTimeout.IsEmpty()) {
+		pEditCtrl->GetWindowText(strTimeout);
 
-			if (strTimeout == "-1" || isValidNumber(strTimeout))
+		if (!strTimeout.IsEmpty())
+		{
+			if (strTimeout == _T("-1") || isValidNumber(strTimeout))
 			{
 				long timeoutValue = _ttol(strTimeout);
-				// Call the ClaimDevice method with the timeout value
+
 				m_nReturnValue = m_ctrlScanner.ClaimDevice(timeoutValue);
 				m_iScanCount = 0;
-				// Update the screen with return values
 				UpdateState();
 
-				//Update the log view
-				if (m_nReturnValue == OPOS_SUCCESS) {
-					CString logmessage = "Device claimed successfully";
-					PrintLog(logmessage);
+				if (m_nResultCode == OPOS_SUCCESS)
+				{
+					PrintLog(_T("Device claimed successfully"));
 				}
-				else {
-					CString errormessage = "Failed to claim the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+				else
+				{
+					CString errormessage;
+					errormessage.Format(_T("Failed to claim the device. Error: %d   Return Value: %s   Result Code: %s"),
+						m_nResultCode, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
 					PrintLog(errormessage);
 				}
 			}
@@ -836,22 +1093,24 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClaimButton()
 	}
 }
 
+/**
+ * @brief Releases exclusive access to the scanner device.
+ */
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnReleaseButton()
 {
-	//clall the rlease method
 	m_nReturnValue = m_ctrlScanner.ReleaseDevice();
 	m_iScanCount = 0;
-
-	//update the UI with return values
 	UpdateState();
 
-	//Update the log view
-	if (m_nReturnValue == OPOS_SUCCESS) {
-		CString logmessage = "Device released successfully";
-		PrintLog(logmessage);
+	if (m_nReturnValue == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Device released successfully"));
 	}
-	else {
-		CString errormessage = "Failed to release the device. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to release the device. Error: %d   Return Value: %s   Result Code: %s"),
+			m_nResultCode, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 }
@@ -861,18 +1120,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClearInputButton()
 	//call the clear input method
 	m_nReturnValue = m_ctrlScanner.ClearInput();
 
-	//update the UI with return values
-	UpdateState();
-
-	//clear the windows
-	m_strReturnValue = _T("");
-	m_strResultCode = _T("");
-
-	m_editScanData.SetWindowText(_T(""));
-	m_strScanDataLabel = _T("");
-	m_strScanData = _T("");
-
-	UpdateData(FALSE);
+	//update the UI with return values	
 	UpdateState();
 
 	//Update the Log View
@@ -886,18 +1134,6 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClearInputButton()
 			PrintLog(errormessage);
 		}
 	}
-}
-
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClearButton()
-{
-	//clear the string variables
-	m_strReturnValue = _T("");
-	m_strResultCode = _T("");
-
-	m_editScanData.SetWindowText(_T(""));
-	m_strScanDataLabel = _T("");
-	m_strScanData = _T("");
-	UpdateData(FALSE);
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnEventEnableButton()
@@ -919,36 +1155,34 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnEventEnableButton()
 		}
 	}
 
+/**
+ * @brief Closes the connection to the scanner service object.
+ */
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnClButton()
 {
-	OnClearInputButton();
+	m_nReturnValue = m_ctrlScanner.Close();
 
-	//call the close method
-	m_nReturnValue = m_ctrlScanner.Close();//CloseDevice();
-	m_iScanCount = 0;
 	if (m_nReturnValue == OPOS_SUCCESS)
 	{
-		GetDlgItem(IDC_CHECK_AutoEvtEnable)->EnableWindow(FALSE);
-		m_check_DataEventAutoenable.SetCheck(BST_UNCHECKED);
+		ClearGUI();
 	}
-	//get the return values and update the UI
+
 	UpdateState();
+	Action = _T("Close");
 
-	Action = "Close";
-
-	//Update the log view
-
-	if (m_nResultCode == OPOS_E_CLOSED) {
-	
-		CString logmessage = "Device closed successfully";
-		PrintLog(logmessage);
+	if (m_nResultCode == OPOS_E_CLOSED)
+	{
+		PrintLog(_T("Device closed successfully"));
 	}
-	else {
-		CString errormessage = "Failed to close the device" + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to close the device. Error: %d   Return Value: %s   Result Code: %s"),
+			m_nResultCode, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 
-	Action = " ";
+	Action = _T(" ");
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDecodeButton()
@@ -968,176 +1202,75 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnDecodeButton()
 	}
 }
 
+/**
+ * @brief Converts a scan data type code to its string representation.
+ * @param p_nLabelType The numeric scan data type code.
+ * @return String representation of the scan data type.
+ */
 CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::GetScanDataType(long p_nLabelType)
 {
-
 	switch (p_nLabelType)
 	{
+		// One-Dimensional Symbologies - UPC/EAN Family
+	case SCAN_SDT_UPCA:         return _T("SCAN_SDT_UPCA");
+	case SCAN_SDT_UPCE:         return _T("SCAN_SDT_UPCE");
+	case SCAN_SDT_JAN8:         return _T("SCAN_SDT_JAN8");
+	case SCAN_SDT_JAN13:        return _T("SCAN_SDT_JAN13");
+	case SCAN_SDT_UPCA_S:       return _T("SCAN_SDT_UPCA_S");
+	case SCAN_SDT_UPCE_S:       return _T("SCAN_SDT_UPCE_S");
+	case SCAN_SDT_UPCD1:        return _T("SCAN_SDT_UPCD");
+	case SCAN_SDT_UPCD2:        return _T("SCAN_SDT_UPCD2");
+	case SCAN_SDT_UPCD3:        return _T("SCAN_SDT_UPCD3");
+	case SCAN_SDT_UPCD4:        return _T("SCAN_SDT_UPCD4");
+	case SCAN_SDT_UPCD5:        return _T("SCAN_SDT_UPCD5");
+	case SCAN_SDT_EAN8_S:       return _T("SCAN_SDT_EAN8_S");
+	case SCAN_SDT_EAN13_S:      return _T("SCAN_SDT_EAN13_S");
+	case SCAN_SDT_EAN128:       return _T("SCAN_SDT_EAN128");
 
-	case SCAN_SDT_UPCA:
-		return _T("SCAN_SDT_UPCA");
-		break;
+		// One-Dimensional Symbologies - Industrial Codes
+	case SCAN_SDT_TF:           return _T("SCAN_SDT_TF");
+	case SCAN_SDT_ITF:          return _T("SCAN_SDT_ITF");
+	case SCAN_SDT_Codabar:      return _T("SCAN_SDT_Codabar");
+	case SCAN_SDT_Code39:       return _T("SCAN_SDT_Code39");
+	case SCAN_SDT_Code93:       return _T("SCAN_SDT_Code93");
+	case SCAN_SDT_Code128:      return _T("SCAN_SDT_Code128");
+	case SCAN_SDT_TRIOPTIC39:   return _T("SCAN_SDT_TRIOPTIC39");
+	case SCAN_SDT_ISBT128:      return _T("SCAN_SDT_ISBT128");
 
-	case SCAN_SDT_UPCE:
-		return _T("SCAN_SDT_UPCE");
-		break;
+		// One-Dimensional Symbologies - GS1 DataBar
+	case SCAN_SDT_RSS14:        return _T("SCAN_SDT_GS1DATABAR");
+	case SCAN_SDT_RSS_EXPANDED: return _T("SCAN_SDT_GS1DATABAR_E");
 
-	case SCAN_SDT_JAN8:
-		return _T("SCAN_SDT_JAN8");
-		break;
+		// OCR Symbologies
+	case SCAN_SDT_OCRA:         return _T("SCAN_SDT_OCRA");
+	case SCAN_SDT_OCRB:         return _T("SCAN_SDT_OCRB");
 
-	case SCAN_SDT_JAN13:
-		return _T("SCAN_SDT_JAN13");
-		break;
+		// Two-Dimensional Symbologies
+	case SCAN_SDT_PDF417:       return _T("SCAN_SDT_PDF417");
+	case SCAN_SDT_MAXICODE:     return _T("SCAN_SDT_MAXICODE");
+	case SCAN_SDT_DATAMATRIX:   return _T("SCAN_SDT_DATAMATRIX");
+	case SCAN_SDT_QRCODE:       return _T("SCAN_SDT_QRCODE");
+	case SCAN_SDT_UQRCODE:      return _T("SCAN_SDT_UQRCODE");
+	case SCAN_SDT_AZTEC:        return _T("SCAN_SDT_AZTEC");
+	case SCAN_SDT_UPDF417:      return _T("SCAN_SDT_UPDF417");
+	case SCAN_SDT_GS1DATAMATRIX:return _T("SCAN_SDT_GS1DATAMATRIX");
+	case SCAN_SDT_GS1QRCODE:    return _T("SCAN_SDT_GS1QRCODE");
+	case SCAN_SDT_HANXIN:       return _T("SCAN_SDT_HANXIN");
 
-	case SCAN_SDT_TF:
-		return _T("SCAN_SDT_TF");
-		break;
-	case SCAN_SDT_ITF:
-		return _T("SCAN_SDT_ITF");
-		break;
-	case SCAN_SDT_Codabar:
-		return _T("SCAN_SDT_Codabar");
-		break;
+		// Postal Code Symbologies
+	case SCAN_SDT_UsPlanet:     return _T("SCAN_SDT_UsPlanet");
+	case SCAN_SDT_PostNet:      return _T("SCAN_SDT_PostNet");
+	case SCAN_SDT_JapanPost:    return _T("SCAN_SDT_JapanPost");
+	case SCAN_SDT_UkPost:       return _T("SCAN_SDT_UkPost");
+	case SCAN_SDT_AusPost:      return _T("SCAN_SDT_AusPost");
 
-	case SCAN_SDT_Code39:
-		return _T("SCAN_SDT_Code39");
-		break;
+		// Special Cases
+	case SCAN_SDT_OTHER:        return _T("SCAN_SDT_OTHER");
+	case SCAN_SDT_UNKNOWN:      return _T("SCAN_SDT_UNKNOWN");
 
-	case SCAN_SDT_Code93:
-		return _T("SCAN_SDT_Code93");
-		break;
-	case SCAN_SDT_Code128:
-		return _T("SCAN_SDT_Code128");
-		break;
-
-	case SCAN_SDT_UPCA_S:
-		return _T("SCAN_SDT_UPCA_S");
-		break;
-
-	case SCAN_SDT_UPCE_S:
-		return _T("SCAN_SDT_UPCE_S");
-		break;
-
-	case SCAN_SDT_UPCD1:
-		return _T("SCAN_SDT_UPCD");
-		break;
-	case SCAN_SDT_UPCD2:
-		return _T("SCAN_SDT_UPCD2");
-		break;
-	case SCAN_SDT_UPCD3:
-		return _T("SCAN_SDT_UPCD3");
-		break;
-	case SCAN_SDT_UPCD4:
-		return _T("SCAN_SDT_UPCD4");
-		break;
-	case SCAN_SDT_UPCD5:
-		return _T("SCAN_SDT_UPCD5");
-		break;
-	case SCAN_SDT_EAN8_S:
-		return _T("SCAN_SDT_EAN8_S");
-		break;
-
-	case SCAN_SDT_EAN13_S:
-		return _T("SCAN_SDT_EAN13_S");
-		break;
-
-	case SCAN_SDT_EAN128:
-		return _T("SCAN_SDT_EAN128");
-		break;
-	case SCAN_SDT_OCRA:
-		return _T("SCAN_SDT_OCRA");
-		break;
-	case SCAN_SDT_OCRB:
-		return _T("SCAN_SDT_OCRB");
-		break;
-
-	case SCAN_SDT_PDF417:
-		return _T("SCAN_SDT_PDF417");
-		break;
-	case SCAN_SDT_MAXICODE:
-		return _T("SCAN_SDT_MAXICODE");
-		break;
-		///
-	case SCAN_SDT_RSS14:
-		return _T("SCAN_SDT_GS1DATABAR");
-		break;
-	case SCAN_SDT_RSS_EXPANDED:
-		return _T("SCAN_SDT_GS1DATABAR_E");
-		break;
-
-		///
-	case SCAN_SDT_OTHER:
-		return _T("SCAN_SDT_OTHER");
-		break;
-	case SCAN_SDT_UNKNOWN:
-		return _T("SCAN_SDT_UNKNOWN");
-		break;
-
-	case SCAN_SDT_DATAMATRIX:
-		return _T("SCAN_SDT_DATAMATRIX");
-		break;
-
-	case SCAN_SDT_QRCODE:
-		return _T("SCAN_SDT_QRCODE");
-		break;
-
-	case SCAN_SDT_UQRCODE:
-		return _T("SCAN_SDT_UQRCODE");
-		break;
-
-	case SCAN_SDT_AZTEC:
-		return _T("SCAN_SDT_AZTEC");
-		break;
-
-	case SCAN_SDT_UPDF417:
-		return _T("SCAN_SDT_UPDF417");
-		break;
-
-	case SCAN_SDT_GS1DATAMATRIX:
-		return _T("SCAN_SDT_GS1DATAMATRIX");
-		break;
-
-	case SCAN_SDT_GS1QRCODE:
-		return _T("SCAN_SDT_GS1QRCODE");
-		break;
-
-	case SCAN_SDT_GRIDMATRIX:
-		return _T("SCAN_SDT_GRIDMATRIX");
-		break;
-	case SCAN_SDT_UsPlanet:
-		return _T("SCAN_SDT_UsPlanet");
-		break;
-	case SCAN_SDT_ISBT128:
-		return _T("SCAN_SDT_ISBT128");
-		break;
-	case SCAN_SDT_TRIOPTIC39:
-		return _T("SCAN_SDT_TRIOPTIC39");
-		break;
-	case SCAN_SDT_PostNet:
-		return _T("SCAN_SDT_PostNet");
-		break;
-	case SCAN_SDT_JapanPost:
-		return _T("SCAN_SDT_JapanPost");
-		break;
-	case SCAN_SDT_UkPost:
-		return _T("SCAN_SDT_UkPost");
-		break;
-	case SCAN_SDT_AusPost:
-		return _T("SCAN_SDT_AusPost");
-		break;
-	case SCAN_SDT_HANXIN:
-		return _T("SCAN_SDT_HANXIN");
-		break;
-
-	default:
-	{
-		return _T("SCAN_SDT_UNKNOWN");
-		break;
-	}
+	default:                    return _T("SCAN_SDT_UNKNOWN");
 	}
 }
-
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrievButton()
 {
@@ -1150,6 +1283,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrievButton()
 	}
 	else
 	{
+		m_statisticsFilter.Empty();
 		AfxMessageBox(L"StatisticsReporting is not supported");
 		CString errormessage = "Statistics Reporting is not supported";
 		PrintLog(errormessage);
@@ -1163,11 +1297,13 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnRetrievButton()
 		CString strTemp;
 		strTemp = test;
 		AfxMessageBox(strTemp);
+		m_statisticsFilter.Empty();
 		CString logmessage = "Statistics retrieved successfully";
 		PrintLog(logmessage);
 	}
 	else
 	{
+		m_statisticsFilter.Empty();
 		AfxMessageBox(L"Statistics cannot be retrieved.");
 		UpdateState();
 		CString errormessage = "Failed to retrieve statistics. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
@@ -1209,16 +1345,17 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnUpdateStatisButton()
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnResetStatButton()
 {
-	m_nReturnValue = m_ctrlScanner.ResetStatistics(L"GoodScanCount");
+	long lRetVal = m_ctrlScanner.ResetStatistics(L"GoodScanCount");
 	m_iScanCount = 0;
 	UpdateState();
 
 	//Update the log view
-	if (m_nResultCode == OPOS_SUCCESS) {
+	if (lRetVal == OPOS_SUCCESS) {
 		CString logmessage = "Statistics reset successfully";
 		PrintLog(logmessage);
 	}
 	else {
+		AfxMessageBox(L"Statistics reset failed.");
 		CString errormessage = "Failed to reset statistics. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Result Code : " + m_strResultCode;
 		PrintLog(errormessage);
 	}
@@ -1239,11 +1376,6 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnInputButton()
 		CString errormessage = "Failed to clear input properties. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
 		PrintLog(errormessage);
 	}
-}
-
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedCloseButton()
-{
-	// TODO: Add your control notification handler code here
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedCheckAutoevtenable()
@@ -1293,6 +1425,13 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonExecute()
 
 	BSTR inXML = csInXML.AllocSysString();
 	LONG a = -1;
+	if (m_pdioSelectedItem->m_opcode_value == NCR_DIO_SCANNER_TONE)
+	{
+		if (!csInXML.IsEmpty())
+		{
+			a = _wtol(csInXML);
+		}
+	}
 	retVal = m_ctrlScanner.DirectIO(m_pdioSelectedItem->m_opcode_value, &a, &inXML);
 	m_nReturnValue = retVal;
 	wchar_t wcstat[10];
@@ -1303,11 +1442,13 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonExecute()
 	{
 		CString csOutXml(inXML);
 		m_editOutXML.SetWindowText(csOutXml);
+		m_copyButton.EnableWindow(!csOutXml.IsEmpty());
 	}
 	else
 	{
 		CString csOutXml(L"");
 		m_editOutXML.SetWindowText(csOutXml);
+		m_copyButton.EnableWindow(false);
 	}
 	SysFreeString(inXML);
 	UpdateState();
@@ -1318,7 +1459,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonExecute()
 		PrintLog(logmessage);
 	}
 	else {
-		CString errormessage = "DirectIO not successful. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + "   Return Value: " + m_strReturnValue + "Result Code : " + m_strResultCode;
+		CString errormessage = "DirectIO not successful. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + " | Return Value: " + m_strReturnValue + " | Result Code : " + m_strResultCode + L" | Result Code Extended: " + CString(std::to_wstring(m_ResultCodeExtended).c_str());
 		PrintLog(errormessage);
 	}
 }
@@ -1328,6 +1469,7 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonClear()
 	CString empty(L"");
 	m_editOutXML.SetWindowText(empty);
 	m_editCSstatus.SetWindowText(empty);
+	m_copyButton.EnableWindow(false);
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnCheckHealthButton()
@@ -1378,6 +1520,11 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonChIntercative()
 	}
 }
 
+/**
+ * @brief Handles Status Update Events from the scanner.
+ *        Displays power state change notifications to the user.
+ * @param Data The status update code indicating the power state.
+ */
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::StatusUpdateEventScanner1(long Data)
 {
 	switch (Data)
@@ -1479,6 +1626,12 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::DirectIOEventScanner1(long EventNum
 		case RMD_SCANNER_UC_SESS_END:
 			logMessage = "[ScannerID :: " + CString(wsScannerID.c_str()) + "][EventType :: SCANNER_UC_SESS_END]";
 			break;
+		case SCANNER_ATTACHED:
+			logMessage.Format(L"PnP Event Fired [SCANNER_ATTACHED]\r\n%s", *pString);
+			break;
+		case SCANNER_DETACHED:
+			logMessage.Format(L"PnP Event Fired [SCANNER_DETACHED]\r\n%s", *pString);
+			break;
 		
 		default:
 		logMessage = *pString;
@@ -1487,31 +1640,45 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::DirectIOEventScanner1(long EventNum
 	PrintLog(logMessage);
 }
 
-void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::PrintLog(CString logMessage) {
+/**
+ * @brief Appends a log message to the log view control with timestamp.
+ * @param logMessage The message to be logged.
+ */
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::PrintLog(CString logMessage)
+{
+	// Format: [timestamp] : Scanner : [profile] [message]
 	logMessage = CurrentTime() + _T(" :  Scanner : ") + scannerProfile + _T("   ") + logMessage + _T("\r\n");
+
+	// Append to end of log view
 	int textLength = m_editLogView.GetWindowTextLength();
 	m_editLogView.SendMessage(EM_SETSEL, textLength, textLength);
 	m_editLogView.SendMessage(EM_REPLACESEL, FALSE, (LPARAM)(LPCTSTR)logMessage);
 }
 
+/**
+ * @brief Returns the current system time as a formatted string.
+ * @return Current time in "YYYY-MM-DD HH:MM:SS" format.
+ */
 CString CScannerSDK_SampleApp_OPOS_Scanner_Dlg::CurrentTime()
 {
 	auto now = std::chrono::system_clock::now();
 	std::time_t now_time_t = std::chrono::system_clock::to_time_t(now);
+
 	std::tm now_tm;
 	localtime_s(&now_tm, &now_time_t);
 
 	std::wostringstream oss;
 	oss << std::put_time(&now_tm, L"%Y-%m-%d %H:%M:%S");
 
-	CString currentTime(oss.str().c_str());
-	return currentTime;
+	return CString(oss.str().c_str());
 }
 
+/**
+ * @brief Clears the log view control.
+ */
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedClearLog()
 {
-	CString empty(L"");
-	m_editLogView.SetWindowText(empty);
+	m_editLogView.SetWindowText(_T(""));
 }
 
 void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnCancelOverride() 
@@ -1526,25 +1693,77 @@ void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCopy()
 	CString strText;
 	m_editOutXML.GetWindowText(strText); // Get the text from m_editOutXML
 
-	if (!strText.IsEmpty()) {
-		if (OpenClipboard()) {
-			EmptyClipboard();
+	if (OpenClipboard()) {
+		EmptyClipboard();
+		HGLOBAL hGlob = GlobalAlloc(GMEM_MOVEABLE, (strText.GetLength() + 1) * sizeof(TCHAR));
+		if (hGlob != NULL) {
+			LPTSTR lpStr = (LPTSTR)GlobalLock(hGlob);
+			if (lpStr != NULL) {
+				// Copy the text to the global memory
+				_tcscpy_s(lpStr, strText.GetLength() + 1, strText);
 
-			HGLOBAL hGlob = GlobalAlloc(GMEM_MOVEABLE, (strText.GetLength() + 1) * sizeof(TCHAR));
-			if (hGlob != NULL) {
-				LPTSTR lpStr = (LPTSTR)GlobalLock(hGlob);
-				if (lpStr != NULL) {
-					// Copy the text to the global memory
-					_tcscpy_s(lpStr, strText.GetLength() + 1, strText);
+				GlobalUnlock(hGlob);
 
-					GlobalUnlock(hGlob);
-
-					// Set the global memory to clipboard
-					SetClipboardData(CF_UNICODETEXT, hGlob);
-				}
+				// Set the global memory to clipboard
+				SetClipboardData(CF_UNICODETEXT, hGlob);
 			}
-
-			CloseClipboard();
 		}
+		CloseClipboard();
 	}
 }
+
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnBnClickedButtonCheckHealthText()
+{
+	m_editHealthCheckText.SetWindowText(L"");
+	CString healthText = m_ctrlScanner.GetCheckHealthText();
+	m_editHealthCheckText.SetWindowText(healthText);
+
+	UpdateState();
+
+	//Update the log view
+	if (m_nResultCode == OPOS_SUCCESS) {
+		CString logmessage = L"Get Check Health Text ";
+		if (!healthText.IsEmpty()) {
+			logmessage += L" - ";
+			logmessage += healthText;
+		}
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = L"Failed to get Check Health Text. Error: " + CString(std::to_wstring(m_nResultCode).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
+		PrintLog(errormessage);
+	}
+}
+
+
+void CScannerSDK_SampleApp_OPOS_Scanner_Dlg::OnEnChangeEditClaimTimeout()
+{
+	// TODO:  If this is a RICHEDIT control, the control will not
+	// send this notification unless you override the CDialog::OnInitDialog()
+	// function and call CRichEditCtrl().SetEventMask()
+	// with the ENM_CHANGE flag ORed into the mask.
+
+	// TODO:  Add your control notification handler code here
+	CString strClaimTime;
+	CEdit* pEditCtrl = static_cast<CEdit*>(GetDlgItem(IDC_EDIT_CLAIM_TIMEOUT));
+	
+
+	if (!pEditCtrl) 
+		return;
+	pEditCtrl->GetWindowText(strClaimTime);
+	// Get the current cursor position
+	int cursorPosStart = 0, cursorPosEnd = 0;
+	pEditCtrl->GetSel(cursorPosStart, cursorPosEnd);
+
+	if ((!(strClaimTime == _T("-") || strClaimTime == _T("-1") || isValidNumber(strClaimTime))) && !strClaimTime.IsEmpty())
+	{
+		AfxMessageBox(_T("Invalid Timeout"));
+		strClaimTime = "1000";
+		SetDlgItemText(IDC_EDIT_CLAIM_TIMEOUT, _T("1000"));
+		// Set cursor to the end
+		pEditCtrl->SetSel(strClaimTime.GetLength(), strClaimTime.GetLength());
+	}
+
+}
+
+
