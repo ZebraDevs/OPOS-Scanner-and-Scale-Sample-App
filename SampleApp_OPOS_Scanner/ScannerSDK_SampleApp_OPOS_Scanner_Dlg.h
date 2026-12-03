@@ -1,6 +1,6 @@
 /*******************************************************************************************
 *
-* ©2016 Symbol Technologies LLC. All rights reserved.
+* Â©2016 Symbol Technologies LLC. All rights reserved.
 *
 ********************************************************************************************/
 // ScannerSDK_SampleApp_OPOS_Scanner_Dlg.h : header file
@@ -135,7 +135,6 @@ const LONG SCAN_SDT_CodablockA  = 212;  // Codablock A
 const LONG SCAN_SDT_CodablockF  = 213;  // Codablock F
 const LONG SCAN_SDT_Codablock256 = 214;  // Codablock 256
 const LONG SCAN_SDT_HANXIN      = 215;  // Han Xin Code
-const LONG SCAN_SDT_GRIDMATRIX	= 216;	// Grid Matrix
 
 // - Postal Code Symbologies (Added in Release 1.14)
 const LONG SCAN_SDT_AusPost     = 250;  // Australian Post
@@ -173,7 +172,6 @@ const LONG SCAN_SDT_UNKNOWN     =   0;  // Cannot determine the barcode
 
 //RTA Event Configuration OpCodes 
 #define DIO_RTA_GET_SUPPORTED       5500
-#define DIO_RTA_REGISTER            5501
 #define DIO_RTA_UNREGISTER          5502
 #define DIO_RTA_GET_EVENT_STATUS    5503
 #define DIO_RTA_SET_EVENT_STATUS    5504
@@ -186,6 +184,9 @@ const LONG SCAN_SDT_UNKNOWN     =   0;  // Cannot determine the barcode
 
 // Load .SCNCFG file to the scanner
 #define DIO_SCANNER_LOAD_CONFIG			5020	
+
+// Get contact status of a scanner
+#define DIO_GET_CONTACT_STATUS			5200
 
 //----- Firmware download events ----//	 // SDKCC Ref #8.00
 #define RMD_SCANNER_UF_SESS_START		11 // Triggered when flash download session starts 
@@ -201,6 +202,10 @@ const LONG SCAN_SDT_UNKNOWN     =   0;  // Cannot determine the barcode
 #define RMD_SCANNER_UC_PROGRESS			18 // Triggered when configuration load in progress
 #define RMD_SCANNER_UC_SESS_END			19 // Triggered when configuration load is completed 
 //------CL---------------------------//
+
+//---- PNP Events ----// 	
+#define SCANNER_ATTACHED	0	// The system has detected a new device
+#define SCANNER_DETACHED	1	// The device has been removed from the system.
 
 typedef struct _DIO_OPCODES
 {
@@ -224,15 +229,15 @@ static  std::vector< DIO_OPCODES> DIOOpCodes = {
 	{L"NCR_DIO_SCANNER_DIRECT", NCR_DIO_SCANNER_DIRECT ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <opcode>5004</opcode>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <attrib_list>\r\n    <attribute>\r\n     <id>6000</id>\r\n     <datatype>X</datatype>\r\n     <value>2</value>\r\n    </attribute>\r\n   </attrib_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
 	{L"NCR_DIO_SCANNER_TONE" , NCR_DIO_SCANNER_TONE ,L"1001" },
 	{L"DIO_RTA_GET_SUPPORTED", DIO_RTA_GET_SUPPORTED , L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"DIO_RTA_REGISTER", DIO_RTA_REGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-xml>\r\n   <rtaevent_list>\r\n    <rtaevent>\r\n     <id>38004</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n     <rtaevent>\r\n     <id>38001</id>\r\n     <stat>7</stat>\r\n     <onlimit>Not set</onlimit>\r\n     <offlimit>Not applicable</offlimit>\r\n    </rtaevent>\r\n   </rtaevent_list>\r\n  </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
 	{L"DIO_RTA_UNREGISTER", DIO_RTA_UNREGISTER ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
 	{L"DIO_RTA_GET_EVENT_STATUS", DIO_RTA_GET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
 	{L"DIO_RTA_SET_EVENT_STATUS", DIO_RTA_SET_EVENT_STATUS ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n <arg-xml>\r\n  <rtaevent_list>\r\n   <rtaevent>\r\n    <id>30012</id>\r\n    <stat>7</stat>\r\n    <reported>1</reported>\r\n   </rtaevent>\r\n   <rtaevent>\r\n    <id>616</id>\r\n    <stat>2</stat>\r\n    <reported>0</reported>\r\n   </rtaevent>\r\n  </rtaevent_list>\r\n </arg-xml>\r\n </cmdArgs>\r\n</inArgs>"},
 	{L"DIO_RTA_SUSPEND", DIO_RTA_SUSPEND ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n <cmdArgs>\r\n  <arg-bool>false</arg-bool>\r\n </cmdArgs>\r\n</inArgs>"},
 	{L"DIO_RTA_GETSTATE", DIO_RTA_GETSTATE ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"},
-	{L"DIO_SCANNER_UPDATE_FW_DAT", DIO_SCANNER_UPDATE_FW_DAT ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>C:\NBRPUCAF.DAT</arg-string>\r\n   <arg-int>2</arg-int>\r\n  </cmdArgs>\r\n</inArgs>"},
-	{L"DIO_SCANNER_UPDATE_FW_PLUGIN", DIO_SCANNER_UPDATE_FW_PLUGIN ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>C:\NBRPUCAF.SCNPLG</arg-string>\r\n   <arg-int>2</arg-int>\r\n  </cmdArgs>\r\n</inArgs>"},
-	{L"DIO_SCANNER_LOAD_CONFIG", DIO_SCANNER_LOAD_CONFIG ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>Path to .scncfg file</arg-string>\r\n  </cmdArgs>\r\n </inArgs>"}
+	{L"DIO_SCANNER_UPDATE_FW_DAT", DIO_SCANNER_UPDATE_FW_DAT ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>C:\\NBRPUCAF.DAT</arg-string>\r\n   <arg-int>2</arg-int>\r\n  </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_SCANNER_UPDATE_FW_PLUGIN", DIO_SCANNER_UPDATE_FW_PLUGIN ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>C:\\NBRPUCAF.SCNPLG</arg-string>\r\n   <arg-int>2</arg-int>\r\n  </cmdArgs>\r\n</inArgs>"},
+	{L"DIO_SCANNER_LOAD_CONFIG", DIO_SCANNER_LOAD_CONFIG ,L"<inArgs>\r\n <scannerID>1</scannerID>\r\n  <cmdArgs>\r\n   <arg-string>Path to .scncfg file</arg-string>\r\n  </cmdArgs>\r\n </inArgs>"},
+	{L"DIO_GET_CONTACT_STATUS", DIO_GET_CONTACT_STATUS, L"<inArgs>\r\n <scannerID>1</scannerID>\r\n</inArgs>"}
 };
 
 /////////////////////////////////////////////////////////////////////////////
@@ -260,6 +265,7 @@ public:
 	CString	m_strProperty;
 	CString	m_strReturnValue;
 	CString	m_strResultCode;
+	long m_ResultCodeExtended;
 	CString	m_strScanDataLabel;
 	CString m_strScanData;
 	long	m_nUIEventCount;
@@ -288,20 +294,15 @@ protected:
 	afx_msg void OnDataEventScanner1(long lStatus);
 	afx_msg void OnOpenSO();
 	afx_msg void OnUpdateEdit(CCmdUI *pCmdUI);
-	afx_msg void OnButton1();
-	afx_msg void OnButton2();
+	afx_msg void OnDeviceEnableButton();
+	afx_msg void OnDeviceDisableButton();
 	afx_msg void OnSelchangePropertiesCombo();
 	afx_msg void OnSetButton();
-	afx_msg void OnButton3();
-	//afx_msg void OnDataEventScanner3(long Status);
 	afx_msg void OnClaimButton();
 	afx_msg void OnReleaseButton();
-//	afx_msg void OnCloseButton();
 	afx_msg void OnCheckHealthButton();
 	afx_msg void OnClearInputButton();
-	afx_msg void OnClearButton();
 	afx_msg void OnEventEnableButton();
-	afx_msg void OnButton4();
 	afx_msg void OnClButton();
 	afx_msg void OnDecodeButton();
 	afx_msg void OnRetrievButton();
@@ -315,6 +316,8 @@ protected:
 private:
 	long m_nEventCount;
 	CString GetScanDataType(long p_nLabelType);
+	CString GetStringWithNonPrintable(CString str);
+	void ClearGUI();
 	long m_nReturnValue;
 	long m_nResultCode;
 	CString Action;
@@ -322,7 +325,6 @@ private:
 	BOOL IsOpen;
     int m_iScanCount;
 public:
-	afx_msg void OnBnClickedCloseButton();
 	// DataEvent auto enablec check box
 	CButton m_check_DataEventAutoenable;
 	afx_msg void OnBnClickedCheckAutoevtenable();
@@ -352,6 +354,12 @@ public:
 	void DirectIOEventScanner1(long EventNumber, long* pData, BSTR* pString);
 	afx_msg void OnBnClickedClearLog();
 	afx_msg void OnBnClickedButtonCopy();
+	CEdit m_editHealthCheckText;
+	afx_msg void OnBnClickedButtonCheckHealthText();
+	CEdit m_copyButton;
+	afx_msg void OnEnChangeEditClaimTimeout();
+	// Last valid claim timeout value entered by the user
+	CString m_lastValidClaimTimeout;
 };
 
 

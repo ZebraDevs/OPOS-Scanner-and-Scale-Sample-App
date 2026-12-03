@@ -1,10 +1,11 @@
 /*******************************************************************************************
 *
-* ©2016 Symbol Technologies LLC. All rights reserved.
+* Â©2016 Symbol Technologies LLC. All rights reserved.
 *
 ********************************************************************************************/
-// Motorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg.cpp : implementation file
-//
+// Motorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg.cpp : Implementation file for the OPOS Scale Sample Application dialog.
+//													  Provides UI controls and event handling for scale operations including
+//													  device management, weight reading, DirectIO operations, and statistics.	
 
 #include "stdafx.h"
 #include "ScannerSDK_SampleApp_OPOS_Scale.h"
@@ -17,15 +18,25 @@
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
+#pragma comment(lib, "Version.lib")
 
-
+//==================================================================================================================
 // CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg dialog
 
-
-
+/**
+ * @brief Constructor for the OPOS Scale Sample Application dialog.
+ * @param pParent Pointer to the parent window (default is NULL).
+ */
 CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg(CWnd* pParent /*=NULL*/)
 	: CDialog(CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::IDD, pParent)
+	, lRc(0)
+	, m_ResultCodeExtended(0)
+	, m_pdioSelectedItem(nullptr)
+	, m_strReturnValue(_T(""))
+	, m_strResultCode(_T(""))
+	, scaleProfile(_T(""))
 {
+	// Load the application icon
 	m_hIcon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
 }
 
@@ -37,7 +48,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::DoDataExchange(CDataExchange
 	//DDX_Control(pDX, IDC_EDIT_LOGICAL_DEVICE, m_editLogicalDeviceName);
 	DDX_Control(pDX, IDC_EDIT_READ_WEIGHT, m_editWeghtData);
 	DDX_Control(pDX, IDC_EDIT_RESULT_CODE, m_editResultCode);
-	DDX_Control(pDX, IDC_EDIT1, m_editPropValue);
+	DDX_Control(pDX, IDC_EDIT_PROP_VALUE, m_editPropValue);
 	DDX_Control(pDX, IDC_EDIT_KG_POUNDS, m_editKgPounds);
 	DDX_Control(pDX, IDC_EDIT_RET_VAL, m_editReturnValue);
 	DDX_Control(pDX, IDC_EDIT_SATUS, m_editStatus);
@@ -50,9 +61,11 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::DoDataExchange(CDataExchange
 	DDX_Control(pDX, IDC_CHECK_StatusNotify, m_check_StatusNotify);
 	DDX_Control(pDX, IDC_EDIT_CSStatus, m_editCSstatus);
 	DDX_Control(pDX, IDC_COMBO_SO_NAMES, m_combo_SONames);
-	DDX_Control(pDX, IDC_EDIT_ERROR_MESSAGE, m_error_Message);
 	DDX_Control(pDX, IDC_STATISTICS_FILTER, m_statisticsFilter);
 	DDX_Control(pDX, IDC_EDIT_LOGVIEW, m_editLogView);
+	DDX_Control(pDX, IDC_EDIT_CHECK_HEALTH_TEXT, m_editHealthCheckText);
+	DDX_Control(pDX, IDC_BUTTON_COPY_OUTXML, m_copyButton);
+	
 }
 
 BEGIN_MESSAGE_MAP(CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg, CDialog)
@@ -73,20 +86,140 @@ BEGIN_MESSAGE_MAP(CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg, CDialog)
 	ON_BN_CLICKED(IDC_CHECK_FREEZ_EVENTS, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckFreezEvents)
 	ON_BN_CLICKED(IDC_CHECK_DATAEVENT_ENABLE, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckDataeventEnable)
 	ON_BN_CLICKED(IDC_CHECK_ASYNC_MODE, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckAsyncMode)
-	ON_BN_CLICKED(IDC_BUTTON_Execute, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonExecute)
+	ON_BN_CLICKED(IDC_BUTTON_EXECUTE_DIO, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonExecute)
 	ON_CBN_SELCHANGE(IDC_COMBO_DIO_OpCodes, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnCbnSelchangeCombDioOpcodes)
-	ON_BN_CLICKED(IDC_BUTTON_Clear, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClear)
+	ON_BN_CLICKED(IDC_BUTTON_CLEAR_OUTXML, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClearOutXml)
 	ON_BN_CLICKED(IDC_CHECK_StatusNotify, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckStatusnotify)
-	ON_BN_CLICKED(IDC_BUTTON_CheckHealth, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckhealth)
-	ON_BN_CLICKED(IDC_BUTTON_CHExternal, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChexternal)
-	ON_BN_CLICKED(IDC_BUTTON_CHInteractive, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChinteractive)
+	ON_BN_CLICKED(IDC_BUTTON_CHECK_HEALTH_INTERNAL, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckHealthInternal)
+	ON_BN_CLICKED(IDC_BUTTON_CHECK_HEALTH_EXTERNAL, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckHealthExternal)
+	ON_BN_CLICKED(IDC_BUTTON_CHECK_HEALTH_INTERACTIVE, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckHealthInteractive)
 	ON_BN_CLICKED(IDC_Retrieve_Stats, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedRetrieveStats)
 	ON_BN_CLICKED(IDC_Reset_Stats, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedResetStats)
 	ON_COMMAND(IDCANCEL, OnCancelOverride)
 	ON_COMMAND(IDOK, OnOKOverride) 
 	ON_BN_CLICKED(IDC_BUTTON_CLEAR_LOG, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClearLog)
+	ON_BN_CLICKED(IDC_BUTTON_COPY_OUTXML, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCopyOutXml)
+	ON_BN_CLICKED(IDC_BUTTON_CHECK_HEALTH_TEXT, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckHealthText)
+	ON_EN_CHANGE(IDC_EDIT_CLAIM_TIMEOUT, &CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnEnChangeEditClaimTimeout)
 END_MESSAGE_MAP()
 
+/**
+ * @brief Retrieves the version string from a file's version information.
+ * @param filePath Full path to the file.
+ * @return Version string in format "major.minor.build.revision" or empty string on failure.
+ */
+CString GetFileVersionString(LPCTSTR filePath)
+{
+	CString versionStr;
+	DWORD verHandle = 0;
+	DWORD verSize = GetFileVersionInfoSize(filePath, &verHandle);
+	if (verSize == 0)
+	{
+		return _T("");
+	}
+
+	std::vector<BYTE> verData(verSize);
+	if (!GetFileVersionInfo(filePath, verHandle, verSize, verData.data()))
+	{
+		return _T("");
+	}
+
+	VS_FIXEDFILEINFO* pFileInfo = nullptr;
+	UINT size = 0;
+	if (!VerQueryValue(verData.data(), _T("\\"), (LPVOID*)&pFileInfo, &size) || !pFileInfo)
+	{
+		return _T("");
+	}
+
+	versionStr.Format(_T("%d.%d.%d.%d"),
+		HIWORD(pFileInfo->dwFileVersionMS),
+		LOWORD(pFileInfo->dwFileVersionMS),
+		HIWORD(pFileInfo->dwFileVersionLS),
+		LOWORD(pFileInfo->dwFileVersionLS));
+	return versionStr;
+}
+
+/**
+ * @brief Retrieves the DLL path from the Windows registry using a ProgID.
+ * @param progID The programmatic identifier (ProgID) of the COM component.
+ * @return Full path to the DLL or empty string if not found.
+ */
+CString GetDLLPathFromRegistry(LPCOLESTR progID)
+{
+	CLSID clsid;
+	HRESULT hr = CLSIDFromProgID(progID, &clsid);
+
+	if (FAILED(hr))
+	{
+		return _T("");
+	}
+
+	LPOLESTR clsidStr = nullptr;
+	hr = StringFromCLSID(clsid, &clsidStr);
+	
+	if (FAILED(hr) || !clsidStr)
+	{
+		return _T("");
+	}
+
+	// Build registry path to InProcServer32 key
+	CString regPath;
+	regPath.Format(L"CLSID\\%s\\InProcServer32", clsidStr);
+
+	CRegKey reg;
+	CString exePath;
+
+	if (reg.Open(HKEY_CLASSES_ROOT, regPath, KEY_READ) == ERROR_SUCCESS)
+	{
+		wchar_t buf[MAX_PATH];
+		ULONG len = MAX_PATH;
+
+		if (reg.QueryStringValue(NULL, buf, &len) == ERROR_SUCCESS)
+		{
+			exePath = buf; 
+		}
+		reg.Close();
+	}
+
+	// Free allocated CLSID string
+	if (clsidStr)
+	{
+		CoTaskMemFree(clsidStr);
+	}
+
+	// Remove surrounding quotes if present
+	int endquote = exePath.Find('\"', 1);
+	if (!exePath.IsEmpty() && exePath[0] == '\"' && endquote > 1)
+	{
+		exePath = exePath.Mid(1, endquote - 1);
+	}
+	
+	// Verify the file exists
+	if (!exePath.IsEmpty() && !PathFileExists(exePath))
+	{
+		exePath.Empty();
+	}
+
+	return exePath;
+}
+
+/**
+ * @brief Returns the string representation of the current weight unit.
+ * @return Weight unit abbreviation (g, kg, oz, lb) or empty string if unknown.
+ */
+CString CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::GetWeightUnitString()
+{
+	long unit = OposScale.get_WeightUnit();
+
+	switch (unit)
+	{
+	case SCAL_WU_GRAM:     return _T("g");
+	case SCAL_WU_KILOGRAM: return _T("kg");
+	case SCAL_WU_OUNCE:    return _T("oz");
+	case SCAL_WU_POUND:    return _T("lb");
+	default:               return _T("");
+	}
+}
 
 // CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg message handlers
 
@@ -106,8 +239,45 @@ BOOL CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnInitDialog()
 		#define MY_CAPTION L"Scanner SDK Sample Application OPOS Scale (32bit)"
 	#endif
 	SetWindowText(MY_CAPTION);
+
+#pragma region App Info (IDC_STATIC_APP_INFO)
+
+	// Get the version of the registered DLL
+	CString dllPath = GetDLLPathFromRegistry(L"ScaleOPOS.ScalSO");
+	CString dllVersion = GetFileVersionString(dllPath);
+	CString dllVersionText;
+	if (!dllVersion.IsEmpty()) {
+		dllVersionText.Format(L"OPOS v%s", dllVersion);
+	}
+	// Get the version of the sample application
+	TCHAR appPath[MAX_PATH] = { 0 };
+	GetModuleFileName(NULL, appPath, MAX_PATH);
+	CString appVersion = GetFileVersionString(appPath);
+	CString appVersionText;
+	if (!appVersion.IsEmpty()) {
+		appVersionText.Format(L"Scale Sample App v%s", appVersion);
+	}
+
+	CString appInfo;
+	if (!appVersionText.IsEmpty() && !dllVersionText.IsEmpty()) {
+		appInfo = appVersionText + L" | " + dllVersionText;
+	}
+	else if (!appVersionText.IsEmpty()) {
+		appInfo = appVersionText;
+	}
+	else if (!dllVersionText.IsEmpty()) {
+		appInfo = dllVersionText;
+	}
+	else {
+		appInfo = L"Version information not found";
+	}
+	SetDlgItemText(IDC_STATIC_APP_INFO, appInfo);
+
+#pragma endregion
+
 	LoadProperties();
 	GetDlgItem(IDC_BUTTON_UPDATE)->EnableWindow(false);
+	m_copyButton.EnableWindow(false);
 	UpdateResultCode();
 	SetupDirectIO();
 
@@ -120,10 +290,78 @@ BOOL CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnInitDialog()
 	m_ctrl_tooltip_ext.DisplayTooltipText(L"Enable Live Weight (before Device Enable). This enables Status Notify Events.", &m_check_StatusNotify);
 
 	SetDlgItemText(IDC_EDIT_CLAIM_TIMEOUT, _T("1000"));
+	SetDlgItemText(IDC_EDIT_TIMEOUT_READWEIGHT, _T("2000"));
 
 	m_editLogView.LimitText(-1);
 
 	return TRUE;  // return TRUE  unless you set the focus to a control
+}
+
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::ClearGUI()
+{
+	// Clear weight displays
+	m_editWeghtData.SetWindowText(_T(""));
+	m_edit_LiveWeight.SetWindowText(_T(""));
+
+	// Clear result and status fields
+	m_editResultCode.SetWindowText(_T(""));
+	m_editReturnValue.SetWindowText(_T(""));
+	m_editStatus.SetWindowText(_T(""));
+
+	// Clear property value
+	m_editPropValue.SetWindowText(_T(""));
+
+	// Clear DirectIO fields
+	m_editInXml.SetWindowText(_T(""));
+	m_editOutXML.SetWindowText(_T(""));
+	m_editCSstatus.SetWindowText(_T(""));
+
+	// Clear health check text
+	m_editHealthCheckText.SetWindowText(_T(""));
+
+	// Clear statistics filter
+	m_statisticsFilter.SetWindowText(_T(""));
+
+	// Clear unit display
+	m_editKgPounds.SetWindowText(_T(""));
+
+	// Reset timeout fields to default values
+	SetDlgItemText(IDC_EDIT_CLAIM_TIMEOUT, _T("1000"));
+	SetDlgItemText(IDC_EDIT_TIMEOUT_READWEIGHT, _T("2000"));
+
+	// Uncheck all checkboxes
+	m_check_FreezEvents.SetCheck(BST_UNCHECKED);
+	m_check_DataEventEnable.SetCheck(BST_UNCHECKED);
+	m_check_AsyncMode.SetCheck(BST_UNCHECKED);
+	m_check_StatusNotify.SetCheck(BST_UNCHECKED);
+
+	// Reset combo boxes
+	if (m_cmbProperties.GetCount() > 0)
+	{
+		m_cmbProperties.SetCurSel(0);
+	}
+
+	if (m_combo_SONames.GetCount() > 0)
+	{
+		m_combo_SONames.SetCurSel(0);
+	}
+
+	CComboBox* cmbDIOCommands = (CComboBox*)GetDlgItem(IDC_COMBO_DIO_OpCodes);
+	if (cmbDIOCommands && cmbDIOCommands->GetCount() > 0)
+	{
+		cmbDIOCommands->SetCurSel(0);
+		OnCbnSelchangeCombDioOpcodes(); 
+	}
+
+	// Disable Set Property button and Copy button
+	GetDlgItem(IDC_BUTTON_UPDATE)->EnableWindow(FALSE);
+	m_copyButton.EnableWindow(FALSE);
+
+	// Enable the logical device combo box
+	m_combo_SONames.EnableWindow(TRUE);
+
+	// Update all controls
+	UpdateData(FALSE);
 }
 
 // If you add a minimize button to your dialog, you will need the code below
@@ -162,10 +400,16 @@ HCURSOR CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnQueryDragIcon()
 	return static_cast<HCURSOR>(m_hIcon);
 }
 
+//==============================================================================================================
+// DataBinder Class: Provides type-safe binding between UI controls and OPOS scale
+//					 properties using member function pointers for getters and setters.
 
 class DataBinder
 {
 public:
+	//-------------------------------------------------------------------------
+	// Type Definitions for OPOS Property Accessor Function Pointers
+
 	typedef BOOL(CScale1::* fpTypeOPOSGetterBool)(void);
 	typedef void (CScale1::* fpTypeOPOSSetterBool)(BOOL);
 	typedef long (CScale1::* fpTypeOPOSGetterLong)(void);
@@ -174,6 +418,19 @@ public:
 	typedef CY(CScale1::* fpTypeOPOSGetterCurrency)(void);
 	typedef void (CScale1::* fpTypeOPOSSetterCurrency)(CY);
 
+	//-------------------------------------------------------------------------
+	// Supported Data Types for Property Binding
+
+	enum OPOSDataTypes
+	{
+		dtBool,
+		dtLong,
+		dtString,
+		dtCurrency,
+	};
+
+	//-------------------------------------------------------------------------
+	// Member Variables
 
 	CScale1* pCScale_;
 
@@ -185,18 +442,18 @@ public:
 	fpTypeOPOSGetterCurrency fpGetterCurrency_;
 	fpTypeOPOSSetterCurrency fpSetterCurrency_;
 
-	enum OPOSDataTypes
-	{
-		dtBool,
-		dtLong,
-		dtString,
-		dtCurrency,
-	};
-
 	OPOSDataTypes dt;
 	BOOL bIsReadOnly;
 
+	//-------------------------------------------------------------------------
+	// Constructors for Different Property Types
 
+	/**
+	 * @brief Constructor for BOOL type properties.
+	 * @param pScaleObj Pointer to the OPOS scale control object.
+	 * @param fpGetterBool Function pointer for the getter method.
+	 * @param fpSetterBool Function pointer for the setter method (optional).
+	 */
 	DataBinder(CScale1* pScaleObj, fpTypeOPOSGetterBool fpGetterBool, fpTypeOPOSSetterBool fpSetterBool = NULL): pCScale_(pScaleObj), fpGetterBool_(fpGetterBool), fpSetterBool_(fpSetterBool)
 	{
 		bIsReadOnly = true;
@@ -206,6 +463,13 @@ public:
 			bIsReadOnly = false;
 		}
 	}
+
+	/**
+	* @brief Constructor for LONG type properties.
+	* @param pScaleObj Pointer to the OPOS scale control object.
+	* @param fpGetterLong Function pointer for the getter method.
+	* @param fpSetterLong Function pointer for the setter method (optional).
+	*/
 	DataBinder(CScale1* pScaleObj, fpTypeOPOSGetterLong fpGetterLong, fpTypeOPOSSetterLong fpSetterLong = NULL): pCScale_(pScaleObj), fpGetterLong_(fpGetterLong), fpSetterlong_(fpSetterLong)
 	{
 		bIsReadOnly = true;
@@ -216,6 +480,12 @@ public:
 		}
 	}
 
+	/**
+	 * @brief Constructor for Currency type properties.
+	 * @param pScaleObj Pointer to the OPOS scale control object.
+	 * @param fpGetterCurrency Function pointer for the getter method.
+	 * @param fpSetterCurrency Function pointer for the setter method (optional).
+	 */
 	DataBinder(CScale1* pScaleObj, fpTypeOPOSGetterCurrency fpGetterCurrency, fpTypeOPOSSetterCurrency fpSetterCurrency = NULL): pCScale_(pScaleObj), fpGetterCurrency_(fpGetterCurrency), fpSetterCurrency_(fpSetterCurrency)
 	{
 		bIsReadOnly = true;
@@ -225,11 +495,20 @@ public:
 			bIsReadOnly = false;
 		}
 	}	
+
+	/**
+	 * @brief Constructor for String type properties (read-only).
+	 * @param pScaleObj Pointer to the OPOS scale control object.
+	 * @param fpGetterString Function pointer for the getter method.
+	 */
 	DataBinder(CScale1* pScaleObj, fpTypeOPOSGetterString fpGetterString): pCScale_(pScaleObj), fpGetterString_(fpGetterString)
 	{
 		dt = dtString;
 		bIsReadOnly = true;
 	}	
+
+	//-------------------------------------------------------------------------
+	// Accessor Methods
 
 	BOOL ExecGetterBool()
 	{
@@ -261,7 +540,7 @@ public:
 	}
 
 };
-
+//-------------------------------------------------------------------------
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::LoadProperties()
 {
 	HKEY hTestKey;
@@ -326,150 +605,183 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::LoadProperties()
 	
 }
 
+/**
+ * @brief Opens a connection to the scale service object.
+ *        Uses the logical device name selected in the combo box.
+ */
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonOpen()
 {
 	WCHAR wcLogicalName[100];
 	//m_editLogicalDeviceName.GetWindowText(wcLogicalName,100);
 	m_combo_SONames.GetWindowText(wcLogicalName,100);
-	scaleProfile = wcLogicalName; 
+	scaleProfile = wcLogicalName;
+
 	m_strReturnValue = GetErrorString(OposScale.Open(wcLogicalName));
 	m_editReturnValue.SetWindowText(m_strReturnValue);
 	
-	long result1 = 0;
-	result1 = UpdateResultCode();
+	long result1 = UpdateResultCode();
+
 	if(0 == result1)
 	{
 		//m_editLogicalDeviceName.SetReadOnly();
 		m_combo_SONames.EnableWindow(FALSE);
 	}
 
-	if (lRc == OPOS_SUCCESS) {
-		CString logmessage = L"Device opened successfully";
-		PrintLog(logmessage);
+	// Log the operation result
+	if (lRc == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Device opened successfully"));
 	}
-	else {
-		CString errormessage = L"Failed to open the device. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to open the device. Error: %d   Return Value: %s   Result Code: %s"),
+			lRc, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 }
 
-bool isValidNumber(const CString& str) {
+/**
+ * @brief Validates if a string contains only numeric digits.
+ * @param str The string to validate.
+ * @return true if the string contains only digits, false otherwise.
+ */
+bool isValidNumber(const CString& str)
+{
 	return std::all_of(str.GetString(), str.GetString() + str.GetLength(), _istdigit);
 }
 
+/**
+ * @brief Claims exclusive access to the scale device.
+ *        Uses the timeout value specified in the claim timeout edit control.
+ */
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClaim()
 {
 	CString strTimeout;
-	CWnd* pEditCtrl = GetDlgItem(IDC_EDIT_CLAIM_TIMEOUT); // Get a pointer to the edit control
+	CWnd* pEditCtrl = GetDlgItem(IDC_EDIT_CLAIM_TIMEOUT);
 
-	if (pEditCtrl)
+	if (pEditCtrl == nullptr)
 	{
-		pEditCtrl->GetWindowText(strTimeout); // Get the text from the edit control
-
-		if (!strTimeout.IsEmpty())
-		{
-			if (strTimeout == "-1" || isValidNumber(strTimeout))
-			{
-			long timeoutValue = _ttol(strTimeout);
-
-			// Call the ClaimDevice method with the timeout value
-			m_strReturnValue = GetErrorString(OposScale.ClaimDevice(timeoutValue));
-			m_editReturnValue.SetWindowText(m_strReturnValue);
-
-			UpdateResultCode();
-
-			//Update the log view
-			if (lRc == OPOS_SUCCESS) {
-				CString logmessage = L"Device claimed successfully";
-				PrintLog(logmessage);
-			}
-			else {
-				CString errormessage = L"Failed to claim the device. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
-				PrintLog(errormessage);
-			}
-			}
-			else
-			{
-				AfxMessageBox(_T("Invalid Timeout"));
-			}
-		}
-		else
-		{
-			AfxMessageBox(_T("Invalid Timeout"));
-		}
+		return;
 	}
-}
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonDeviceEnable()
-{
-	OposScale.put_DeviceEnabled(TRUE);
-	m_editReturnValue.SetWindowText(L"");
+
+	pEditCtrl->GetWindowText(strTimeout);
+
+	if (strTimeout.IsEmpty())
+	{
+		AfxMessageBox(_T("Invalid Timeout"));
+		return;
+	}
+
+	if (strTimeout != _T("-1") && !isValidNumber(strTimeout))
+	{
+		AfxMessageBox(_T("Invalid Timeout"));
+		return;
+	}
+
+	long timeoutValue = _ttol(strTimeout);
+	m_strReturnValue = GetErrorString(OposScale.ClaimDevice(timeoutValue));
+	m_editReturnValue.SetWindowText(m_strReturnValue);
 	UpdateResultCode();
 
-	//Update the log view
-	if (lRc == OPOS_SUCCESS) {
-		CString logmessage = L"Device enabled successfully";
-		PrintLog(logmessage);
+	// Log the operation result
+	if (lRc == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Device claimed successfully"));
 	}
-	else {
-		CString errormessage = L"Failed to enable the device. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Result Code: " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to claim the device. Error: %d   Return Value: %s   Result Code: %s"),
+			lRc, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 }
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonReadWeight()
-{	
-	CString csUnit;
-	long unit = OposScale.get_WeightUnit();
-	switch (unit)
-	{
-	case SCAL_WU_GRAM:
-		csUnit = "g";
-		break;
-	case SCAL_WU_KILOGRAM:
-		csUnit = "kg";
-		break;
-	case SCAL_WU_OUNCE:
-		csUnit = "oz";
-		break;
-	case SCAL_WU_POUND:
-		csUnit = "lb";
-		break;
-	}
-	m_editKgPounds.SetWindowText(csUnit);
-	m_editKgPounds.UpdateData();
-	
-	long lweightData = 0;
-	float fweight_1 = 0;
-	m_strReturnValue = GetErrorString(OposScale.ReadWeight(&lweightData, 2000));
-	m_editReturnValue.SetWindowText(m_strReturnValue);
-	
-	fweight_1 = (float)(((float)lweightData) /1000);
-	
-	ClearErrorMessage();
-	WCHAR wcWeght[10];	
-	swprintf_s(wcWeght, 10, L"%4.3f",fweight_1);
-	if (!OposScale.get_AsyncMode()) {
-		m_editWeghtData.SetWindowText(wcWeght);
-		m_editWeghtData.UpdateData();
-	}
+/**
+ * @brief Enables the scale device for operation.
+ */
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonDeviceEnable()
+{
+	OposScale.put_DeviceEnabled(TRUE);
+	m_editReturnValue.SetWindowText(_T(""));
 	UpdateResultCode();
-		
-	//Update the log view
-	if (lRc == OPOS_SUCCESS) {
-		CString logmessage = L"Read weight successful";
-		PrintLog(logmessage);
+
+	if (lRc == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Device enabled successfully"));
 	}
-	else {
-			CString errormessage = L"Read Weight unsuccessful. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
-			PrintLog(errormessage);
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to enable the device. Error: %d   Result Code: %s"),
+			lRc, (LPCTSTR)m_strResultCode);
+		PrintLog(errormessage);
 	}
 }
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::ClearErrorMessage() {
-	WCHAR wcErrorMessage[10];
-	swprintf_s(wcErrorMessage, 10, L"");
-	m_error_Message.SetWindowText(wcErrorMessage);
+/**
+ * @brief Reads the weight from the scale device.
+ *        Supports both synchronous and asynchronous modes.
+ */
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonReadWeight()
+{	
+	CString strTimeout;
+	CWnd* pEditCtrl = GetDlgItem(IDC_EDIT_TIMEOUT_READWEIGHT);
+
+	if (pEditCtrl == nullptr)
+	{
+		return;
+	}
+
+	pEditCtrl->GetWindowText(strTimeout);
+
+	if (strTimeout.IsEmpty() || (strTimeout != _T("-1") && !isValidNumber(strTimeout)))
+	{
+		pEditCtrl->SetWindowText(_T("2000"));
+		AfxMessageBox(_T("Invalid Timeout"));
+		return;
+	}
+
+	long ltimeoutValue = _ttol(strTimeout);
+
+	// Update weight unit display
+	m_editKgPounds.SetWindowText(GetWeightUnitString());
+	m_editKgPounds.UpdateData();
+
+	// Read weight from scale
+	long lweightData = 0;
+	m_strReturnValue = GetErrorString(OposScale.ReadWeight(&lweightData, ltimeoutValue));
+	m_editReturnValue.SetWindowText(m_strReturnValue);
+
+	// Convert weight to display format (divide by 1000 for proper decimal placement)
+	float fweight_1 = static_cast<float>(lweightData) / 1000.0f;
+
+	// Update weight display for synchronous mode only
+	if (!OposScale.get_AsyncMode())
+	{
+		WCHAR wcWeght[10];
+		swprintf_s(wcWeght, 10, L"%4.3f", fweight_1);
+		m_editWeghtData.SetWindowText(wcWeght);
+		m_editWeghtData.UpdateData();
+	}
+
+	UpdateResultCode();
+
+	// Log the operation result
+	if (lRc == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Read weight successful"));
+	}
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Read Weight unsuccessful. Error: %d   Return Value: %s   Result Code: %s"),
+			lRc, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
+		PrintLog(errormessage);
+	}
 }
+
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnCbnSelchangeComboScaleProperties()
 {
 	int i = m_cmbProperties.GetCurSel();
@@ -503,64 +815,77 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnCbnSelchangeComboScaleProp
 	m_editPropValue.UpdateData();
 }
 
+/**
+ * @brief Disables the scale device.
+ */
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonDeviceDisable()
 {
 	OposScale.put_DeviceEnabled(FALSE);
-	m_editReturnValue.SetWindowText(L"");
+	m_editReturnValue.SetWindowText(_T(""));
 	m_edit_LiveWeight.SetWindowText(_T(""));
 	UpdateResultCode();
 
-	//Update the log view
-	if (lRc == OPOS_SUCCESS) {
-		CString logmessage = L"Device disabled successfully";
-		PrintLog(logmessage);
+	if (lRc == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Device disabled successfully"));
 	}
-	else {
-		CString errormessage = L"Failed to disable the device. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Result Code: " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to disable the device. Error: %d   Result Code: %s"),
+			lRc, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 }
 
+/**
+ * @brief Releases exclusive access to the scale device.
+ */
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonRelease()
 {
 	m_strReturnValue = GetErrorString(OposScale.ReleaseDevice());
 	m_editReturnValue.SetWindowText(m_strReturnValue);
 	m_edit_LiveWeight.SetWindowText(_T(""));
 	UpdateResultCode();
-		
-	//Update the log view
-	if (lRc == OPOS_SUCCESS) {
-		CString logmessage = L"Device released successfully";
-		PrintLog(logmessage);
+
+	if (lRc == OPOS_SUCCESS)
+	{
+		PrintLog(_T("Device released successfully"));
 	}
-	else {
-		CString errormessage = L"Failed to release the device. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to release the device. Error: %d   Return Value: %s   Result Code: %s"),
+			lRc, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 }
 
+/**
+ * @brief Closes the connection to the scale service object.
+ */
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClose()
 {
 	m_strReturnValue = GetErrorString(OposScale.Close());
 	m_editReturnValue.SetWindowText(m_strReturnValue);
-	if(OPOS_E_CLOSED == UpdateResultCode())
+
+	if(OposScale.get_ResultCode() == OPOS_E_CLOSED)
 	{
-		//m_editLogicalDeviceName.SetReadOnly(FALSE);
-		m_combo_SONames.EnableWindow();
+		ClearGUI();
 	}
-	m_editWeghtData.SetWindowText(_T(""));
-	m_edit_LiveWeight.SetWindowText(_T(""));
-	m_editPropValue.SetWindowText(_T(""));
-	m_editOutXML.SetWindowText(L"");
+
+	UpdateResultCode();
 
 	//Update the log view
-
-	if (lRc == OPOS_E_CLOSED) {
-		CString logmessage = L"Device closed successfully";
-		PrintLog(logmessage);
+	if (lRc == OPOS_E_CLOSED)
+	{
+		PrintLog(_T("Device closed successfully"));
 	}
-	else {
-		CString errormessage = L"Failed to close the device" + CString(std::to_wstring(lRc).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
+	else
+	{
+		CString errormessage;
+		errormessage.Format(_T("Failed to close the device. Error: %d   Return Value: %s   Result Code: %s"),
+			lRc, (LPCTSTR)m_strReturnValue, (LPCTSTR)m_strResultCode);
 		PrintLog(errormessage);
 	}
 }
@@ -568,6 +893,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClose()
 LONG CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::UpdateResultCode()
 {   
 	lRc = OposScale.get_ResultCode();
+	m_ResultCodeExtended = OposScale.get_ResultCodeExtended();
 	m_editResultCode.SetWindowText(GetErrorString(lRc));
 	m_strResultCode = GetErrorString(lRc);
 	m_editStatus.SetWindowText(GetErrorString(OposScale.get_State()));
@@ -660,59 +986,51 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonUpdate()
 	}
 }
 
-CString CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::GetErrorString( long lVal )
+/**
+ * @brief Converts an OPOS error/status code to its string representation.
+ * @param lVal The numeric error or status code.
+ * @return Human-readable string representation of the code.
+ */
+CString CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::GetErrorString(long lVal)
 {
-	CString sRet=_T("");
-	switch(lVal)
+	switch (lVal)
 	{
-		case OPOS_SUCCESS : sRet = "OPOS_SUCCESS" ; break;    
+		// Success
+	case OPOS_SUCCESS:             return _T("OPOS_SUCCESS");
 
-			//status
-		case OPOS_S_CLOSED : sRet = "OPOS_S_CLOSED" ; break;         
-		case OPOS_S_IDLE   : sRet = "OPOS_S_IDLE" ;   break;        
-		case OPOS_S_BUSY   : sRet = "OPOS_S_BUSY" ;   break;         
-		case OPOS_S_ERROR  : sRet = "OPOS_S_ERROR" ;  break;    
+		// Status Codes
+	case OPOS_S_CLOSED:            return _T("OPOS_S_CLOSED");
+	case OPOS_S_IDLE:              return _T("OPOS_S_IDLE");
+	case OPOS_S_BUSY:              return _T("OPOS_S_BUSY");
+	case OPOS_S_ERROR:             return _T("OPOS_S_ERROR");
 
-			//Error
-		case OPOS_E_CLOSED         : sRet = "OPOS_E_CLOSED" ; break;         
-		case OPOS_E_CLAIMED        : sRet = "OPOS_E_CLAIMED" ; break;         
-		case OPOS_E_NOTCLAIMED     : sRet = "OPOS_E_NOTCLAIMED" ; break;         
-		case OPOS_E_NOSERVICE      : sRet = "OPOS_E_NOSERVICE" ; break;         
-		case OPOS_E_DISABLED       : sRet = "OPOS_E_DISABLED" ; break;         
-		case OPOS_E_ILLEGAL        : sRet = "OPOS_E_ILLEGAL" ; break;         
-		case OPOS_E_NOHARDWARE     : sRet = "OPOS_E_NOHARDWARE" ; break;         
-		case OPOS_E_OFFLINE        : sRet = "OPOS_E_OFFLINE" ; break;         
-		case OPOS_E_NOEXIST        : sRet = "OPOS_E_NOEXIST" ; break;         
-		case OPOS_E_EXISTS         : sRet = "OPOS_E_EXISTS" ; break;         
-		case OPOS_E_FAILURE        : sRet = "OPOS_E_FAILURE" ; break;         
-		case OPOS_E_TIMEOUT        : sRet = "OPOS_E_TIMEOUT" ; break;         
-		case OPOS_E_BUSY           : sRet = "OPOS_E_BUSY" ; break;         
-		case OPOS_E_EXTENDED       : sRet = "OPOS_E_EXTENDED" ; break; 
-			
-		case OPOS_ESCAL_OVERWEIGHT : sRet = "OPOS_ESCAL_OVERWEIGHT" ; break;
-		case OPOS_ESCAL_SAME_WEIGHT: sRet = "OPOS_ESCAL_SAME_WEIGHT"; break;
-		case OPOS_ESCAL_UNDER_ZERO: sRet = "OPOS_ESCAL_UNDER_ZERO" ; break;
+		// Error Codes
+	case OPOS_E_CLOSED:            return _T("OPOS_E_CLOSED");
+	case OPOS_E_CLAIMED:           return _T("OPOS_E_CLAIMED");
+	case OPOS_E_NOTCLAIMED:        return _T("OPOS_E_NOTCLAIMED");
+	case OPOS_E_NOSERVICE:         return _T("OPOS_E_NOSERVICE");
+	case OPOS_E_DISABLED:          return _T("OPOS_E_DISABLED");
+	case OPOS_E_ILLEGAL:           return _T("OPOS_E_ILLEGAL");
+	case OPOS_E_NOHARDWARE:        return _T("OPOS_E_NOHARDWARE");
+	case OPOS_E_OFFLINE:           return _T("OPOS_E_OFFLINE");
+	case OPOS_E_NOEXIST:           return _T("OPOS_E_NOEXIST");
+	case OPOS_E_EXISTS:            return _T("OPOS_E_EXISTS");
+	case OPOS_E_FAILURE:           return _T("OPOS_E_FAILURE");
+	case OPOS_E_TIMEOUT:           return _T("OPOS_E_TIMEOUT");
+	case OPOS_E_BUSY:              return _T("OPOS_E_BUSY");
+	case OPOS_E_EXTENDED:          return _T("OPOS_E_EXTENDED");
 
-		//	//OpenResult
-		//case EOPEN_ALREADYOPEN    : sRet = "EOPEN_ALREADYOPEN    " ; break; 
-		//case EOPEN_REGBADNAME     : sRet = "EOPEN_REGBADNAME     " ; break; 
-		//case EOPEN_REGPROGID      : sRet = "EOPEN_REGPROGID      " ; break; 
-		//case EOPEN_CREATE         : sRet = "EOPEN_CREATE         " ; break; 
-		//case EOPEN_BADIF          : sRet = "EOPEN_BADIF          " ; break; 
-		//case EOPEN_FAILEDOPEN     : sRet = "EOPEN_FAILEDOPEN     " ; break; 
-		//case EOPEN_BADVERSION     : sRet = "EOPEN_BADVERSION     " ; break; 
+		// Scale-Specific Extended Error Codes
+	case OPOS_ESCAL_OVERWEIGHT:    return _T("OPOS_ESCAL_OVERWEIGHT");
+	case OPOS_ESCAL_SAME_WEIGHT:   return _T("OPOS_ESCAL_SAME_WEIGHT");
+	case OPOS_ESCAL_UNDER_ZERO:    return _T("OPOS_ESCAL_UNDER_ZERO");
 
-		//	//SO
-		//case EOPENS_NOPORT        : sRet = "EOPENS_NOPORT        " ; break; 
-		//case EOPENS_NOTSUPPORTED  : sRet = "EOPENS_NOTSUPPORTED  " ; break; 
-		//case EOPENS_CONFIG        : sRet = "EOPENS_CONFIG        " ; break; 
-		//case EOPENS_SPECIFIC      : sRet = "EOPENS_SPECIFIC      " ; break; 
-
-		default : sRet.Format(L"%ld",lVal); break;
-
+		// Unknown Code - return numeric value
+	default:
+		CString sRet;
+		sRet.Format(_T("%ld"), lVal);
+		return sRet;
 	}
-
-	return sRet;
 }
 
 
@@ -723,31 +1041,48 @@ BEGIN_EVENTSINK_MAP(CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg, CDialog)
 	ON_EVENT(CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg, IDC_SCALE1, 2, CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::DirectIOEventScale1, VTS_I4 VTS_PI4 VTS_PBSTR)
 END_EVENTSINK_MAP()
 
+/**
+ * @brief Handles the Data Event fired by the scale control.
+ *        Updates the weight display with the received weight value.
+ * @param Status Weight value received from the scale (in thousandths of weight unit).
+ */
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::DataEventScale1(long Status)
 {
-	float fweight_1;
-	
-	fweight_1 = (float)(((float)Status) /1000);
-	
-	ClearErrorMessage();
+	// Convert weight to display format (divide by 1000)
+	float fweight_1 = static_cast<float>(Status) / 1000.0f;
+
 	WCHAR wcWeght[10];
-	swprintf_s(wcWeght, 10, L"%4.3f",fweight_1);
+	swprintf_s(wcWeght, 10, L"%4.3f", fweight_1);
 	m_editWeghtData.SetWindowText(wcWeght);
 	m_editWeghtData.UpdateData();
 	UpdateResultCode();
+
+	CString logmessage;
+	logmessage.Format(_T("Read Weight in Asynchronous Mode. Weight: %.3f %s"),
+		fweight_1, (LPCWSTR)GetWeightUnitString());
+	PrintLog(logmessage);
 }
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::ErrorEventScale1(long ResultCode, long ResultCodeExtended, long ErrorLocus, long* pErrorResponse)
+/**
+ * @brief Handles Error Events from the scale control.
+ * @param ResultCode The OPOS result code indicating the error type.
+ * @param ResultCodeExtended Extended error code with additional details.
+ * @param ErrorLocus Location where the error occurred.
+ * @param pErrorResponse Pointer to the error response action.
+ */
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::ErrorEventScale1(
+	long ResultCode,
+	long ResultCodeExtended,
+	long ErrorLocus,
+	long* pErrorResponse)
 {
-	WCHAR wcErrorMessage[100];
-	swprintf_s(wcErrorMessage, 100, L"Error event received. ResultCode: %s [%d]", GetErrorString(ResultCode), ResultCode);
-	m_error_Message.SetWindowText(wcErrorMessage);
+	CString logmessage;
+	logmessage.Format(_T("Error event received. ResultCode: %s [%d] ExtErrorCode: %d ErrorLocus: %d ErrorResponse: %d"),
+		(LPCWSTR)GetErrorString(ResultCode), ResultCode, ResultCodeExtended, ErrorLocus, *pErrorResponse);
+	PrintLog(logmessage);
 
-	//Clear Read weight text box after error event 
-	WCHAR wcWeght[10];
-	swprintf_s(wcWeght, 10, L"");
-	m_editWeghtData.SetWindowText(wcWeght);
-
+	// Clear the weight display after error
+	m_editWeghtData.SetWindowText(_T(""));
 	UpdateResultCode();
 }
 
@@ -756,9 +1091,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClearInput(
 	m_strReturnValue = GetErrorString(OposScale.ClearInput());
 	m_editReturnValue.SetWindowText(m_strReturnValue);
 	UpdateResultCode();
-
 	
-
 	if (lRc == OPOS_SUCCESS) {
 		CString logmessage = L"Input data cleared";
 		PrintLog(logmessage);
@@ -767,8 +1100,6 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClearInput(
 		CString errormessage = L"Failed to clear the input. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
 		PrintLog(errormessage);
 	}
-	m_editWeghtData.SetWindowText(_T("")); 
-
 }
 
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckFreezEvents()
@@ -868,10 +1199,12 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonExecute()
 	{
 		CString csOutXml(inXML);
 		m_editOutXML.SetWindowText(csOutXml);
+		m_copyButton.EnableWindow(!csOutXml.IsEmpty());
 		if (m_pdioSelectedItem->m_opcode_value == NCR_DIO_SCALE_LIVE_WEIGHT)
 		{
 			m_editOutXML.SetWindowText(wcstat);
 			m_editCSstatus.SetWindowText(L"0");
+			m_copyButton.EnableWindow(wcstat[0] != L'\0');
 			
 		}
 	}
@@ -879,7 +1212,13 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonExecute()
 	{
 		CString csOutXml(L"");
 		m_editOutXML.SetWindowText(csOutXml);
+		if (m_pdioSelectedItem->m_opcode_value == NCR_DIO_SCALE_LIVE_WEIGHT)
+		{
+			m_editCSstatus.SetWindowText(L"");
+		}
+		m_copyButton.EnableWindow(false);
 	}
+
 	SysFreeString(inXML);
 	UpdateResultCode();
 
@@ -891,63 +1230,71 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonExecute()
 		PrintLog(logmessage);
 	}
 	else {
-		CString errormessage = L"DirectIO not successful. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
+		CString errormessage = L"DirectIO not successful. Error: " + CString(std::to_wstring(lRc).c_str()) + L" | Return Value: " + m_strReturnValue + L" | Result Code: " + m_strResultCode + L" | Result Code Extended: " + CString(std::to_wstring(m_ResultCodeExtended).c_str());
 		PrintLog(errormessage);
 	}
 }
 
 
+/**
+ * @brief Handles Status Update Events from the scale control.
+ *        Updates the live weight display based on the status type.
+ * @param Data The status update code indicating scale state.
+ */
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::StatusUpdateEventScale1(long Data)
 {
 	long lLiveWeightData = 0;
-	float fweight_1;
+	float fweight_1 = 0.0f;
 	WCHAR wcWeght[10];
-	ClearErrorMessage();
 
-	switch(Data)
+	switch (Data)
 	{
 	case SCAL_SUE_STABLE_WEIGHT:
-		{
-			lLiveWeightData = OposScale.get_ScaleLiveWeight();
-			fweight_1 = (float)(((float)lLiveWeightData) /1000);
-			
-			swprintf_s(wcWeght, 10, L"%4.3f",fweight_1);
-			m_edit_LiveWeight.SetWindowText(wcWeght);
-		}
+		lLiveWeightData = OposScale.get_ScaleLiveWeight();
+		fweight_1 = static_cast<float>(lLiveWeightData) / 1000.0f;
+		swprintf_s(wcWeght, 10, L"%4.3f", fweight_1);
+		m_edit_LiveWeight.SetWindowText(wcWeght);
 		break;
+
 	case SCAL_SUE_WEIGHT_OVERWEIGHT:
-			swprintf_s(wcWeght, 10,L"OW");
-			m_edit_LiveWeight.SetWindowText(wcWeght);
+		m_edit_LiveWeight.SetWindowText(_T("OW"));
 		break;
+
 	case SCAL_SUE_WEIGHT_UNDER_ZERO:
-			swprintf_s(wcWeght, 10,L"UZ");
-			m_edit_LiveWeight.SetWindowText(wcWeght);
+		m_edit_LiveWeight.SetWindowText(_T("UZ"));
 		break;
+
 	case SCAL_SUE_WEIGHT_UNSTABLE:
-			swprintf_s(wcWeght, 10,L"US");
-			m_edit_LiveWeight.SetWindowText(wcWeght);
+		m_edit_LiveWeight.SetWindowText(_T("US"));
 		break;
+
 	case SCAL_SUE_WEIGHT_ZERO:
-			swprintf_s(wcWeght, 10,L"WZ");
-			m_edit_LiveWeight.SetWindowText(wcWeght);
+		m_edit_LiveWeight.SetWindowText(_T("WZ"));
 		break;
+
 	case SCAL_SUE_NOT_READY:
-			swprintf_s(wcWeght, 10,L"NR");
-			m_edit_LiveWeight.SetWindowText(wcWeght);
+		m_edit_LiveWeight.SetWindowText(_T("NR"));
 		break;
+
 	case OPOS_SUE_POWER_OFF_OFFLINE:
-		AfxMessageBox(L"Device power off or offline");
+		AfxMessageBox(_T("Device power off or offline"));
 		break;
+
 	case OPOS_SUE_POWER_ONLINE:
-		AfxMessageBox(L"Device power online");
+		AfxMessageBox(_T("Device power online"));
+		break;
+
+	default:
 		break;
 	}
 }
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClear()
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClearOutXml()
 {
 	m_editOutXML.SetWindowText(L"");
 	m_editCSstatus.SetWindowText(L"");
+	m_copyButton.EnableWindow(false);
+
 }
 
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckStatusnotify()
@@ -979,7 +1326,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedCheckStatusnotify
  
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::QueryKey(HKEY hKey) 
 { 
-    TCHAR    achKey[MAX_KEY_LENGTH];   // buffer for subkey name
+    TCHAR    achKey[MAX_KEY_LENGTH + 1];   // buffer for subkey name (255 + null)
     DWORD    cbName;                   // size of name string 
     TCHAR    achClass[MAX_PATH] = TEXT("");  // buffer for class name 
     DWORD    cchClassName = MAX_PATH;  // size of class string 
@@ -1020,7 +1367,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::QueryKey(HKEY hKey)
 
         for (i=0; i<cSubKeys; i++) 
         { 
-            cbName = MAX_KEY_LENGTH;
+            cbName = MAX_KEY_LENGTH + 1;
             retCode = RegEnumKeyEx(hKey, i,
                      achKey, 
                      &cbName, 
@@ -1037,7 +1384,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::QueryKey(HKEY hKey)
     } 
 }
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckhealth()
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckHealthInternal()
 {
 	m_strReturnValue = GetErrorString(OposScale.CheckHealth(OPOS_CH_INTERNAL));
 	m_editReturnValue.SetWindowText(m_strReturnValue);
@@ -1062,7 +1409,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckhealth
 //}
 
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChexternal()
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckHealthExternal()
 {
 	m_strReturnValue = GetErrorString(OposScale.CheckHealth(OPOS_CH_EXTERNAL));
 	m_editReturnValue.SetWindowText(m_strReturnValue);
@@ -1080,7 +1427,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChexternal(
 }
 
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonChinteractive()
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckHealthInteractive()
 {
 	m_strReturnValue = GetErrorString(OposScale.CheckHealth(OPOS_CH_INTERACTIVE)); 
 	m_editReturnValue.SetWindowText(m_strReturnValue);
@@ -1106,12 +1453,14 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedRetrieveStats()
 
 	if (OposScale.get_CapStatisticsReporting() == FALSE) {
 		AfxMessageBox(L"Statistics Reporting is not supported");
+		m_statisticsFilter.SetWindowText(L"");
 		CString errormessage = L"Statistics reporting is not supported";
 		PrintLog(errormessage);
 		return;
 	}
 
 	long lRetVal = OposScale.RetrieveStatistics(&test);
+	UpdateResultCode();
 
 	if (lRetVal == OPOS_SUCCESS)
 	{
@@ -1125,6 +1474,7 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedRetrieveStats()
 	else
 	{
 		AfxMessageBox(L"Statistics cannot be retrieved.");
+		m_statisticsFilter.SetWindowText(L"");
 		CString errormessage = L"Failed to retrieve statistics. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Result Code: " + m_strResultCode;
 		PrintLog(errormessage);
 	}
@@ -1135,7 +1485,6 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedResetStats()
 {
 	CString filter;
 	m_statisticsFilter.GetWindowTextW(filter);
-	LPCTSTR test = filter.AllocSysString();
 
 	if (OposScale.get_CapStatisticsReporting() == FALSE) {
 		AfxMessageBox(L"Statistics Reporting is not supported");
@@ -1148,7 +1497,8 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedResetStats()
 
 	}
 
-	long lRetVal = OposScale.ResetStatistics(test);
+	long lRetVal = OposScale.ResetStatistics(filter);
+	UpdateResultCode();
 
 	if (lRetVal == OPOS_SUCCESS)
 	{
@@ -1180,32 +1530,142 @@ void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnOKOverride()
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::DirectIOEventScale1(long EventNumber, long* pData, BSTR* pString)
 {
 	CString logMessage(*pString);
+	switch (EventNumber)
+	{
+		case SCALE_ATTACHED:
+			logMessage.Format(_T("PnP Event Fired [SCALE_ATTACHED]\r\n%s"), *pString);
+			break;
+		case SCALE_DETACHED:
+			logMessage.Format(_T("PnP Event Fired [SCALE_DETACHED]\r\n%s"), *pString);
+			break;
+
+		default:
+			logMessage = *pString;
+			break;
+	}
 	PrintLog(logMessage);
 }
 
-void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::PrintLog(CString logMessage){
+/**
+ * @brief Appends a log message to the log view control with timestamp.
+ * @param logMessage The message to be logged.
+ */
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::PrintLog(CString logMessage)
+{
+	// Format: [timestamp] : Scale : [profile] [message]
 	logMessage = CurrentTime() + _T(" :  Scale : ") + scaleProfile + _T("   ") + logMessage + _T("\r\n");
+
+	// Append to end of log view
 	int textLength = m_editLogView.GetWindowTextLength();
 	m_editLogView.SendMessage(EM_SETSEL, textLength, textLength);
 	m_editLogView.SendMessage(EM_REPLACESEL, FALSE, (LPARAM)(LPCTSTR)logMessage);
 }
 
+/**
+ * @brief Returns the current system time as a formatted string.
+ * @return Current time in "YYYY-MM-DD HH:MM:SS" format.
+ */
 CString CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::CurrentTime()
-{	
+{
 	auto now = std::chrono::system_clock::now();
 	std::time_t now_time_t = std::chrono::system_clock::to_time_t(now);
+
 	std::tm now_tm;
 	localtime_s(&now_tm, &now_time_t);
 
 	std::wostringstream oss;
 	oss << std::put_time(&now_tm, L"%Y-%m-%d %H:%M:%S");
 
-	CString currentTime(oss.str().c_str());
-	return currentTime;
+	return CString(oss.str().c_str());
 }
 
+/**
+ * @brief Clears the log view control.
+ */
 void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonClearLog()
 {
-	CString empty(L"");
-	m_editLogView.SetWindowText(empty);
+	m_editLogView.SetWindowText(_T(""));
 }
+
+/**
+ * @brief Copies the output XML content to the system clipboard.
+ */
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCopyOutXml()
+{
+	CString strText;
+	m_editOutXML.GetWindowText(strText);
+
+	if (!OpenClipboard())
+	{
+		return;
+	}
+
+	EmptyClipboard();
+
+	HGLOBAL hGlob = GlobalAlloc(GMEM_MOVEABLE, (strText.GetLength() + 1) * sizeof(TCHAR));
+	if (hGlob != NULL)
+	{
+		LPTSTR lpStr = static_cast<LPTSTR>(GlobalLock(hGlob));
+		if (lpStr != NULL)
+		{
+			_tcscpy_s(lpStr, strText.GetLength() + 1, strText);
+			GlobalUnlock(hGlob);
+
+			// SetClipboardData takes ownership on success
+			if (SetClipboardData(CF_UNICODETEXT, hGlob) == NULL)
+			{
+				GlobalFree(hGlob);
+			}
+		}
+		else
+		{
+			// GlobalLock failed, free the allocated memory
+			GlobalFree(hGlob);
+		}
+	}
+
+	CloseClipboard();
+}
+
+
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnBnClickedButtonCheckHealthText()
+{
+	m_editReturnValue.SetWindowText(L"");
+
+	CString healthText = OposScale.get_CheckHealthText();
+	m_editHealthCheckText.SetWindowText(healthText);
+
+	UpdateResultCode();
+
+	//Update the log view
+	if (lRc == OPOS_SUCCESS) {
+		CString logmessage = L"Get Check Health Text";
+		if (!healthText.IsEmpty()) {
+			logmessage += L" - ";
+			logmessage += healthText;
+		}
+		PrintLog(logmessage);
+	}
+	else {
+		CString errormessage = L"Failed to get Check Health Text. Error: " + CString(std::to_wstring(lRc).c_str()) + L"   Return Value: " + m_strReturnValue + L"   Result Code: " + m_strResultCode;
+		PrintLog(errormessage);
+	}
+}
+
+void CMotorola_ScannerSDK_SampleApp_OPOS_Scale_Dlg::OnEnChangeEditClaimTimeout()
+{
+	CString strTimeout;
+	CWnd* pEditCtrl = GetDlgItem(IDC_EDIT_CLAIM_TIMEOUT);
+	pEditCtrl->GetWindowText(strTimeout);
+
+	if (!strTimeout.IsEmpty())
+	{
+		// -1 is a valid imput
+		if (!(strTimeout == _T("-") || strTimeout == _T("-1") || isValidNumber(strTimeout)))
+		{
+			 AfxMessageBox(_T("Invalid Timeout"));
+			 SetDlgItemText(IDC_EDIT_CLAIM_TIMEOUT, _T("1000"));
+		}
+	}
+}
+

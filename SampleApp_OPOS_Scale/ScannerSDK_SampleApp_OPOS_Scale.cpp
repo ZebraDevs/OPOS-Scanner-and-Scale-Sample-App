@@ -15,15 +15,18 @@
 #endif
 
 
-// CMotorola_ScannerSDK_SampleApp_OPOS_Scale
-
+// Message map for CMotorola_ScannerSDK_SampleApp_OPOS_Scale application class
 BEGIN_MESSAGE_MAP(CMotorola_ScannerSDK_SampleApp_OPOS_Scale, CWinApp)
 	ON_COMMAND(ID_HELP, &CWinApp::OnHelp)
 END_MESSAGE_MAP()
 
 
-// CMotorola_ScannerSDK_SampleApp_OPOS_Scale construction
-
+/**
+ * @brief Default constructor for the application class.
+ *
+ * Initializes a new instance of the CMotorola_ScannerSDK_SampleApp_OPOS_Scale class.
+ * All significant initialization should be placed in InitInstance().
+ */
 CMotorola_ScannerSDK_SampleApp_OPOS_Scale::CMotorola_ScannerSDK_SampleApp_OPOS_Scale()
 {
 	// TODO: add construction code here,
@@ -32,12 +35,17 @@ CMotorola_ScannerSDK_SampleApp_OPOS_Scale::CMotorola_ScannerSDK_SampleApp_OPOS_S
 
 
 // The one and only CMotorola_ScannerSDK_SampleApp_OPOS_Scale object
-
 CMotorola_ScannerSDK_SampleApp_OPOS_Scale theApp;
 
 
-// CMotorola_ScannerSDK_SampleApp_OPOS_Scale initialization
-
+/**
+ * @brief Initializes the application instance.
+ *
+ * Sets up common controls, enables the control container, and displays the main dialog.
+ * This is the entry point for application initialization.
+ *
+ * @return FALSE to exit the application after the dialog is closed.
+ */
 BOOL CMotorola_ScannerSDK_SampleApp_OPOS_Scale::InitInstance()
 {
 	// InitCommonControlsEx() is required on Windows XP if an application
