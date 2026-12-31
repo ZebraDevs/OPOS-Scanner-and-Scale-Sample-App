@@ -66,9 +66,6 @@
     <Image Include="icon.ico">
       <Filter>Resource Files</Filter>
     </Image>
-    <Image Include="opos.ico">
-      <Filter>Resource Files</Filter>
-    </Image>
     <Image Include="ScannerSDK_SampleApp_OPOS_Scanner.ico">
       <Filter>Resource Files</Filter>
     </Image>
